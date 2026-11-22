@@ -1,13 +1,8 @@
 [package]
 name = "fits-well"
 version = "0.5.0"
-edition = "2024"
-description = "A blazing-fast reader and writer for FITS (Flexible Image Transport System) files, targeting the full FITS 4.0 standard."
-license = "MIT OR Apache-2.0"
-repository = "https://github.com/xorza/fits-well"
-readme = "README.md"
-keywords = ["fits", "astronomy", "wcs", "image", "fileformat"]
 categories = ["science", "parser-implementations"]
+edition = "2024"
 exclude = [
     "docs/",
     "test_resources/",
@@ -18,7 +13,14 @@ exclude = [
     "CLAUDE.md",
     "todo.txt",
 ]
-
+keywords = ["fits", "astronomy", "wcs", "image", "fileformat"]
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/xorza/fits-well"
+description = """
+A blazing-fast reader and writer for FITS (Flexible Image Transport System)
+files, targeting the full FITS 4.0 standard.
+"""
 
 [package.metadata.docs.rs]
 features = ["compression", "parallel"]
@@ -29,75 +31,46 @@ rustdoc-args = ["--cfg", "docsrs"]
 [package.metadata.drive]
 version = "0.2.7"
 
+[lib]
+bench = false
+
+[[example]]
+name = "compression"
+required-features = ["compression"]
+
+[[bench]]
+harness = false
+name = "fits_well"
+required-features = ["internals"]
+
 [dependencies]
 bitvec = "1"
+criterion = { version = "0.8", optional = true }
+flate2 = { version = "1.1", optional = true }
 libm = { version = "0.2", default-features = false, features = ["arch"] }
 num-complex = "0.4"
-thiserror = "2.0"
-flate2 = { version = "1.1", optional = true }
 rayon = { version = "1", optional = true }
-criterion = { version = "0.8", optional = true }
+thiserror = "2.0"
 
 # No default features, so a `--no-default-features` run stays one.
 [dev-dependencies]
 fits-well = { path = ".", default-features = false, features = ["internals"] }
 
 [features]
+compression = ["dep:flate2"]
 default = ["parallel"]
+internals = ["dep:criterion"]
 # Tile-parallel codecs; the memory-bound sample paths stay serial, as threads measured no gain.
 parallel = ["compression", "dep:rayon"]
-compression = ["dep:flate2"]
-internals = ["dep:criterion"]
-
-[lib]
-bench = false
-
-[[bench]]
-name = "fits_well"
-harness = false
-required-features = ["internals"]
-
-[[example]]
-name = "compression"
-required-features = ["compression"]
-
-[profile.dev]
-opt-level = 1
-debug = "line-tables-only"
-lto = "off"
-
-[profile.dev.package."*"]
-opt-level = 3
-debug = false
-
-# Full debug info, which `darkroom/packaging` splits out of the shipped binary.
-[profile.release]
-lto = "thin"
-codegen-units = 1
-panic = "abort"
-debug = "full"
-split-debuginfo = "off"
-
-[profile.bench]
-debug = "line-tables-only"
-strip = "none"
-
-[profile.release-dev]
-inherits = "release"
-codegen-units = 16
-incremental = true
-debug = "line-tables-only"
-
-
 
 # Warn, not deny: the verification chain runs clippy with `-D warnings`.
 [lints.rust]
-rust_2018_idioms = { level = "warn", priority = -1 }
 meta_variable_misuse = "warn"
 missing_debug_implementations = "warn"
 non_ascii_idents = "warn"
 redundant_imports = "warn"
 redundant_lifetimes = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
 trivial_casts = "warn"
 trivial_numeric_casts = "warn"
 unit_bindings = "warn"
@@ -109,32 +82,15 @@ unused_macro_rules = "warn"
 unused_qualifications = "warn"
 
 [lints.clippy]
-pedantic = { level = "warn", priority = -1 }
-missing_errors_doc = "allow"
-missing_panics_doc = "allow"
-must_use_candidate = "allow"
-assert_is_empty = "allow"
-cast_precision_loss = "allow"
-cast_possible_truncation = "allow"
-similar_names = "allow"
-many_single_char_names = "allow"
-too_many_lines = "allow"
-inline_always = "allow"
-float_cmp = "allow"
-cast_possible_wrap = "allow"
-doc_markdown = "allow"
-unreadable_literal = "allow"
-struct_excessive_bools = "allow"
-wildcard_imports = "allow"
-unchecked_time_subtraction = "allow"
-struct_field_names = "allow"
-match_same_arms = "allow"
-unused_self = "allow"
 absolute_paths = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
 as_underscore = "warn"
+assert_is_empty = "allow"
 branches_sharing_code = "warn"
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
 clear_with_drain = "warn"
 clone_on_ref_ptr = "warn"
 collection_is_never_read = "warn"
@@ -142,25 +98,33 @@ dbg_macro = "warn"
 debug_assert_with_mut_call = "warn"
 deref_by_slicing = "warn"
 derive_partial_eq_without_eq = "warn"
+doc_markdown = "allow"
 empty_enum_variants_with_brackets = "warn"
 empty_structs_with_brackets = "warn"
 equatable_if_let = "warn"
 exit = "warn"
 filetype_is_file = "warn"
+float_cmp = "allow"
 fn_to_numeric_cast_any = "warn"
 get_unwrap = "warn"
 if_then_some_else_none = "warn"
 imprecise_flops = "warn"
 infinite_loop = "warn"
+inline_always = "allow"
 iter_over_hash_type = "warn"
 iter_with_drain = "warn"
 large_include_file = "warn"
 literal_string_with_formatting_args = "warn"
 lossy_float_literal = "warn"
+many_single_char_names = "allow"
+match_same_arms = "allow"
 mem_forget = "warn"
 missing_const_for_fn = "warn"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
 mixed_read_write_in_expression = "warn"
 module_name_repetitions = "warn"
+must_use_candidate = "allow"
 mutex_atomic = "warn"
 needless_collect = "warn"
 needless_pass_by_ref_mut = "warn"
@@ -169,6 +133,7 @@ negative_feature_names = "warn"
 non_zero_suggestions = "warn"
 or_fun_call = "warn"
 pathbuf_init_then_push = "warn"
+pedantic = { level = "warn", priority = -1 }
 precedence_bits = "warn"
 print_stderr = "warn"
 print_stdout = "warn"
@@ -180,22 +145,57 @@ redundant_type_annotations = "warn"
 rest_pat_in_fully_bound_structs = "warn"
 return_and_then = "warn"
 self_named_module_files = "warn"
+similar_names = "allow"
 string_lit_chars_any = "warn"
+struct_excessive_bools = "allow"
+struct_field_names = "allow"
 todo = "warn"
+too_many_lines = "allow"
 trait_duplication_in_bounds = "warn"
 try_err = "warn"
 type_repetition_in_bounds = "warn"
+unchecked_time_subtraction = "allow"
 unimplemented = "warn"
 unnecessary_safety_comment = "warn"
 unnecessary_safety_doc = "warn"
 unnecessary_self_imports = "warn"
+unreadable_literal = "allow"
+unused_self = "allow"
 use_self = "warn"
 useless_let_if_seq = "warn"
 verbose_file_reads = "warn"
 wildcard_dependencies = "warn"
+wildcard_imports = "allow"
 
 [lints.rustdoc]
 broken_intra_doc_links = "warn"
 private_intra_doc_links = "warn"
 redundant_explicit_links = "warn"
 unescaped_backticks = "warn"
+
+[profile.dev]
+debug = "line-tables-only"
+lto = "off"
+opt-level = 1
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 3
+
+# Full debug info, which `darkroom/packaging` splits out of the shipped binary.
+[profile.release]
+codegen-units = 1
+debug = "full"
+lto = "thin"
+panic = "abort"
+split-debuginfo = "off"
+
+[profile.bench]
+debug = "line-tables-only"
+strip = "none"
+
+[profile.release-dev]
+codegen-units = 16
+debug = "line-tables-only"
+incremental = true
+inherits = "release"
