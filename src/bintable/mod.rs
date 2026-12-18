@@ -12,6 +12,8 @@
 #[cfg(feature = "internals")]
 pub(crate) mod bench;
 pub(crate) mod bit_column;
+pub(crate) mod bit_vec;
+pub(crate) mod bit_view;
 pub(crate) mod character_field;
 pub(crate) mod column;
 pub(crate) mod column_data;

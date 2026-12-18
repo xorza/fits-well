@@ -206,6 +206,8 @@ pub mod table {
     pub use crate::ascii::{Ascii, AsciiColumn, AsciiColumnData, AsciiColumnReader, AsciiSchema};
     pub use crate::bintable::Table;
     pub use crate::bintable::bit_column::{BitColumn, BitRows};
+    pub use crate::bintable::bit_vec::BitVec;
+    pub use crate::bintable::bit_view::{BitView, Bits};
     pub use crate::bintable::character_field::CharacterField;
     pub use crate::bintable::column::Column;
     pub use crate::bintable::column_data::ColumnData;

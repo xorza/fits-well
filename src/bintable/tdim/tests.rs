@@ -1,4 +1,5 @@
 use crate::bintable::Table;
+use crate::bintable::bit_vec::internals::bit_string;
 use crate::bintable::column_data::ColumnData;
 use crate::bintable::internals::table_header;
 use crate::fits_error::FitsError;
@@ -8,8 +9,6 @@ use crate::internals::whole_column::WholeColumn;
 use std::assert_matches;
 
 use crate::ragged::Ragged;
-use bitvec::bitvec;
-use bitvec::order::Msb0;
 
 /// A shape the cell cannot hold is a defect of `TDIMn` alone: the stored values still
 /// read. Text that is no shape, an empty one among them, is a syntax defect, a shape past
@@ -132,16 +131,10 @@ fn empty_shaped_bit_row_does_not_read_the_heap() {
     let table = Table::from_data(&mixed_bits, data).unwrap();
     let p_bits = table.column(0).unwrap().vla_bits().unwrap();
     assert!(p_bits.row(0).is_empty());
-    assert_eq!(
-        p_bits.row(1),
-        bitvec![u8, Msb0; 1, 0, 1, 0, 1, 0, 1, 0, 1].as_bitslice()
-    );
+    assert_eq!(p_bits.row(1), bit_string("101010101").view());
     let q_bits = table.column(1).unwrap().vla_bits().unwrap();
     assert!(q_bits.row(0).is_empty());
-    assert_eq!(
-        q_bits.row(1),
-        bitvec![u8, Msb0; 0, 1, 0, 1, 0, 1, 0, 1, 0].as_bitslice()
-    );
+    assert_eq!(q_bits.row(1), bit_string("010101010").view());
 }
 
 /// An unreadable shape fails the array read, an empty row included.

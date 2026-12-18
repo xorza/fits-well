@@ -4,14 +4,12 @@
 
 use std::io::Cursor;
 
-use bitvec::bitvec;
-use bitvec::order::Msb0;
 use fits_well::header::{CommentaryName, Header};
 use fits_well::image::{Bitpix, Data, Image, Metadata, Scaling, View};
 use fits_well::internals::{WholeAsciiColumn, WholeColumn};
 use fits_well::io::ChecksumStatus;
 use fits_well::table::{
-    AsciiBuilder, AsciiColumnData, AsciiFloatFormat, AsciiText, AsciiWriteColumn, Builder,
+    AsciiBuilder, AsciiColumnData, AsciiFloatFormat, AsciiText, AsciiWriteColumn, BitVec, Builder,
     ColumnData, DescriptorWidth, Ragged, SelectedData, WriteColumn,
 };
 use fits_well::wcs::Wcs;
@@ -136,9 +134,9 @@ fn each_kind_of_table_column_reads_back() {
             WriteColumn::bits(
                 "FLAGS",
                 [
-                    bitvec![u8, Msb0; 1, 0, 1],
-                    bitvec![u8, Msb0; 0, 0, 0],
-                    bitvec![u8, Msb0; 1, 1, 0],
+                    [true, false, true],
+                    [false, false, false],
+                    [true, true, false],
                 ],
                 3,
             )
@@ -168,8 +166,8 @@ fn each_kind_of_table_column_reads_back() {
         [&[1.0][..], &[2.0, 2.5], &[]]
     );
     let flags = read.column("FLAGS").unwrap().bits().unwrap();
-    assert_eq!(flags.row(0), bitvec![u8, Msb0; 1, 0, 1]);
-    assert_eq!(flags.row(2), bitvec![u8, Msb0; 1, 1, 0]);
+    assert_eq!(flags.row(0), BitVec::from([true, false, true]).view());
+    assert_eq!(flags.row(2), BitVec::from([true, true, false]).view());
 
     let rows = reader.read_table_rows(1, 1..3).unwrap();
     assert_eq!(

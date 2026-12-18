@@ -11,7 +11,7 @@ A reader and writer for **FITS**, the standard file format of astronomy, in pure
 
 - **Pure Rust.** No C library, no system install and no build script, so
   `cargo build` and cross-compilation work on every platform. Without default
-  features, it depends only on `bitvec`, `num-complex` and `thiserror`.
+  features, it depends only on `libm`, `num-complex` and `thiserror`.
 - **The whole FITS 4.0 standard.** Images, ASCII and binary tables with
   variable-length arrays, random groups (read), world coordinates, time coordinates,
   tiled compression of images and tables, and checksums.

@@ -1,6 +1,8 @@
 use crate::ascii::AsciiColumnData;
 use crate::ascii::ascii_text::AsciiText;
 use crate::ascii::ascii_tform::AsciiFloatFormat;
+use crate::bintable::bit_vec::BitVec;
+use crate::bintable::bit_vec::internals::bit_string;
 use crate::bintable::column_data::ColumnData;
 use crate::bintable::descriptor::DescriptorWidth;
 use crate::bintable::element_kind::ElementKind;
@@ -40,9 +42,6 @@ use crate::internals::samples::{BITPIXES, NONFINITE};
 use crate::internals::whole_column::{WholeAsciiColumn, WholeColumn, WholeView};
 use crate::ragged::Ragged;
 use crate::reader::FitsReader;
-use bitvec::bitvec;
-use bitvec::order::Msb0;
-use bitvec::vec::BitVec;
 use num_complex::Complex;
 use std::assert_matches;
 use std::io;
@@ -190,7 +189,7 @@ fn every_column_kind() -> [(char, ColumnData); 11] {
         ('C', ColumnData::ComplexF32(vec![Complex::new(1.0, 2.0)])),
         ('M', ColumnData::ComplexF64(vec![Complex::new(1.0, 2.0)])),
         ('A', ColumnData::Character(b"a".to_vec())),
-        ('X', ColumnData::Bit(bitvec![u8, Msb0; 1])),
+        ('X', ColumnData::Bit(bit_string("1"))),
     ]
 }
 
@@ -263,7 +262,7 @@ fn writer_refuses_invalid_or_overflowing_layouts() {
 
     let invalid_vla_bits = WriteColumn::vla(
         "FLAGS",
-        Ragged::from_rows([ColumnData::Bit(bitvec![u8, Msb0; 1, 0, 1])]).unwrap(),
+        Ragged::from_rows([ColumnData::Bit(bit_string("101"))]).unwrap(),
         DescriptorWidth::P,
     )
     .with_tdim(vec![2, 2]);

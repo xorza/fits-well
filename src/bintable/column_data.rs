@@ -3,11 +3,10 @@
 use std::ops::Range;
 use std::result;
 
-use bitvec::order::Msb0;
-use bitvec::slice::BitSlice;
-use bitvec::vec::BitVec;
 use num_complex::Complex;
 
+use crate::bintable::bit_vec::BitVec;
+use crate::bintable::bit_view::BitView;
 use crate::bintable::column_element::ColumnElement;
 use crate::bintable::column_view::ColumnView;
 use crate::bintable::element_kind::ElementKind;
@@ -24,7 +23,7 @@ pub enum ColumnData {
     Logical(Vec<Option<bool>>),
     /// `X` — bits, MSB-first (§7.3.2): a fixed column's row is its `repeat` bits, and
     /// a `PX`/`QX` row its descriptor's count, with no padding between rows.
-    Bit(BitVec<u8, Msb0>),
+    Bit(BitVec),
     /// `B`.
     U8(Vec<u8>),
     I16(Vec<i16>),
@@ -57,13 +56,13 @@ impl<T: ColumnElement> TryFrom<ColumnData> for Vec<T> {
     }
 }
 
-impl From<BitVec<u8, Msb0>> for ColumnData {
-    fn from(values: BitVec<u8, Msb0>) -> Self {
+impl From<BitVec> for ColumnData {
+    fn from(values: BitVec) -> Self {
         Self::Bit(values)
     }
 }
 
-impl TryFrom<ColumnData> for BitVec<u8, Msb0> {
+impl TryFrom<ColumnData> for BitVec {
     type Error = ColumnData;
 
     fn try_from(data: ColumnData) -> result::Result<Self, ColumnData> {
@@ -105,7 +104,7 @@ impl ColumnData {
     pub fn view(&self) -> ColumnView<'_> {
         match self {
             Self::Logical(values) => ColumnView::Logical(values.as_slice()),
-            Self::Bit(values) => ColumnView::Bit(values.as_bitslice()),
+            Self::Bit(values) => ColumnView::Bit(values.view()),
             Self::U8(values) => ColumnView::U8(values.as_slice()),
             Self::I16(values) => ColumnView::I16(values.as_slice()),
             Self::I32(values) => ColumnView::I32(values.as_slice()),
@@ -125,7 +124,7 @@ impl ColumnData {
         }
     }
 
-    pub fn as_bit(&self) -> Option<&BitSlice<u8, Msb0>> {
+    pub fn as_bit(&self) -> Option<BitView<'_>> {
         self.view().as_bit()
     }
 
@@ -195,7 +194,7 @@ impl ColumnData {
     pub(crate) fn extend_from(&mut self, other: &Self) -> bool {
         match (self, other) {
             (Self::Logical(a), Self::Logical(b)) => a.extend_from_slice(b),
-            (Self::Bit(a), Self::Bit(b)) => a.extend_from_bitslice(b),
+            (Self::Bit(a), Self::Bit(b)) => a.extend_from_view(b.view()),
             (Self::U8(a), Self::U8(b)) | (Self::Character(a), Self::Character(b)) => {
                 a.extend_from_slice(b);
             }

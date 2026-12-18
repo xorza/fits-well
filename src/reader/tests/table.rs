@@ -17,11 +17,11 @@ fn special_columns() -> memory::Written {
         WriteColumn::scalar("BYTE", ColumnData::U8(vec![1, 2, 3, 4])),
         WriteColumn::bits(
             "FLAGS",
-            [
-                bitvec![u8, Msb0; 1, 0, 1, 0, 0],
-                bitvec![u8, Msb0; 0, 1, 0, 1, 0],
-                bitvec![u8, Msb0; 1, 1, 1, 0, 0],
-                bitvec![u8, Msb0; 0, 0, 0, 1, 0],
+            &[
+                bit_string("10100"),
+                bit_string("01010"),
+                bit_string("11100"),
+                bit_string("00010"),
             ],
             5,
         )
@@ -248,7 +248,7 @@ fn cell_read_gives_each_column_kind() {
         ("ID", ColumnData::I32(vec![30])),
         ("LOGICAL", ColumnData::Logical(vec![None])),
         ("BYTE", ColumnData::U8(vec![3])),
-        ("FLAGS", ColumnData::Bit(bitvec![u8, Msb0; 1, 1, 1, 0, 0])),
+        ("FLAGS", ColumnData::Bit(bit_string("11100"))),
         ("NAME", ColumnData::Character(b"tri ".to_vec())),
         (
             "COMPLEX",

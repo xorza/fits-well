@@ -72,7 +72,15 @@ fn zero_repeat_column_decodes_to_empty() {
         table.column(2).unwrap().vla().unwrap(),
         Ragged::<ColumnData>::new(ColumnData::F64(Vec::new()), vec![0])
     );
-    assert!(table.column(3).unwrap().vla_bits().unwrap()[0].is_empty());
+    assert!(
+        table
+            .column(3)
+            .unwrap()
+            .vla_bits()
+            .unwrap()
+            .row(0)
+            .is_empty()
+    );
     assert_eq!(
         table.column(4).unwrap().raw().unwrap(),
         ColumnData::I32(vec![7])
