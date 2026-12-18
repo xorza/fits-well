@@ -3,11 +3,10 @@
 use crate::fits_error::KeywordDefect;
 use std::ops::Range;
 
-use bitvec::order::Msb0;
-use bitvec::slice::BitSlice;
-use bitvec::vec::BitVec;
 use num_complex::Complex;
 
+use crate::bintable::bit_vec::BitVec;
+use crate::bintable::bit_view::BitView;
 use crate::bintable::character_field::CharacterField;
 use crate::bintable::column_data::ColumnData;
 use crate::bintable::descriptor::{DescriptorWidth, PqDescriptor};
@@ -120,26 +119,28 @@ impl WriteColumn {
         }
     }
 
-    /// An `X` column of `width` bits per row, one row of bits each, MSB-first. A row of
-    /// another length is an error: unlike a text field, a bit row has no padding.
+    /// An `X` column of `width` bits per row, one row of bits each, first bit first: an
+    /// array of `bool`s, a [`BitVec`] or a [`BitView`]. A row of another length is an error:
+    /// unlike a text field, a bit row has no padding.
     pub fn bits(
         name: impl Into<String>,
-        rows: impl IntoIterator<Item = impl AsRef<BitSlice<u8, Msb0>>>,
+        rows: impl IntoIterator<Item = impl IntoIterator<Item = bool>>,
         width: usize,
     ) -> Result<Self> {
         let name = name.into();
-        let mut values = BitVec::<u8, Msb0>::new();
+        let mut values = BitVec::new();
         for (row, bits) in rows.into_iter().enumerate() {
-            let bits = bits.as_ref();
-            if bits.len() != width {
+            let start = values.len();
+            values.extend(bits);
+            let length = values.len() - start;
+            if length != width {
                 return Err(FitsError::BitFieldLengthMismatch {
                     column: name,
                     row,
-                    length: bits.len(),
+                    length,
                     width,
                 });
             }
-            values.extend_from_bitslice(bits);
         }
         Ok(Self::fixed(name, ColumnData::Bit(values), width))
     }
@@ -689,7 +690,7 @@ impl Cells {
     fn scatter(self, values: Values<'_>, out: &mut [u8]) {
         let Values { data, range } = values;
         match data {
-            ColumnData::Bit(bits) => self.scatter_bits(&bits[range], out),
+            ColumnData::Bit(bits) => self.scatter_bits(bits.view().slice(range), out),
             ColumnData::Logical(v) => self.scatter_with(&v[range], out, |value| {
                 [match value {
                     Some(true) => b'T',
@@ -751,9 +752,9 @@ impl Cells {
         }
     }
 
-    /// Write `bits`, the cells' repeat to a cell, MSB-first; the zeroed cells keep the
-    /// unused low bits of their last byte zero.
-    fn scatter_bits(self, bits: &BitSlice<u8, Msb0>, out: &mut [u8]) {
+    /// Write `bits`, the cells' repeat to a cell, the unused low bits of a cell's last byte
+    /// zero.
+    fn scatter_bits(self, bits: BitView<'_>, out: &mut [u8]) {
         let repeat = self.repeat;
         if repeat == 0 {
             return;
@@ -761,9 +762,12 @@ impl Cells {
         debug_assert_eq!(bits.len(), self.row_count * repeat, "a bit for each cell");
         let cell_len = repeat.div_ceil(8);
         let rows = out.chunks_exact_mut(self.row_len);
-        for (row, cell) in rows.zip(bits.chunks_exact(repeat)) {
-            let bytes = &mut row[self.offset..self.offset + cell_len];
-            BitSlice::<u8, Msb0>::from_slice_mut(bytes)[..repeat].copy_from_bitslice(cell);
+        for (index, row) in rows.take(self.row_count).enumerate() {
+            let cell = bits.slice(index * repeat..(index + 1) * repeat);
+            let slots = &mut row[self.offset..self.offset + cell_len];
+            for (slot, byte) in slots.iter_mut().zip(cell.packed()) {
+                *slot = byte;
+            }
         }
     }
 }

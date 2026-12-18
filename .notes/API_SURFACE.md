@@ -1339,16 +1339,42 @@ table::AsciiWriteColumn
         pub fn with_null(self, tnull: impl Into<String>) -> Self
 
 table::BitColumn
-    struct BitColumn<'a>: Clone, Copy, Debug, Index<(usize, usize)>, Index<usize>, IntoIterator
+    struct BitColumn<'a>: Clone, Copy, Debug, Index<(usize, usize)>, IntoIterator
         pub const fn len(&self) -> usize
         pub const fn is_empty(&self) -> bool
-        pub fn row(&self, r: usize) -> &'a BitSlice<u8, Msb0>
+        pub fn row(&self, r: usize) -> BitView<'a>
         pub fn get(&self, row: usize, col: usize) -> Option<bool>
         pub const fn iter(&self) -> BitRows<'a>
         impl<'a> IntoIterator for &BitColumn<'a>
 
 table::BitRows
     struct BitRows<'a>: Clone, Debug, ExactSizeIterator, Iterator
+
+table::BitVec
+    struct BitVec: Clone, Debug, Default, Eq, Extend<bool>, From<BitView<'_>>, FromIterator<bool>, Index<usize>, PartialEq, TryFrom<ColumnData>
+        pub const fn new() -> Self
+        pub const fn len(&self) -> usize
+        pub const fn is_empty(&self) -> bool
+        pub fn view(&self) -> BitView<'_>
+        pub fn get(&self, index: usize) -> Option<bool>
+        pub fn iter(&self) -> Bits<'_>
+        pub fn extend_from_view(&mut self, bits: BitView<'_>)
+        impl From<BitVec> for ColumnData
+        impl<'a> IntoIterator for &'a BitVec
+        impl<const N: usize> From<[bool; N]> for BitVec
+
+table::BitView
+    struct BitView<'a>: Clone, Copy, Debug, Eq, Index<usize>, IntoIterator, PartialEq
+        pub const fn len(&self) -> usize
+        pub const fn is_empty(&self) -> bool
+        pub fn get(&self, index: usize) -> Option<bool>
+        pub fn slice(self, range: Range<usize>) -> Self
+        pub const fn iter(&self) -> Bits<'a>
+        impl From<BitView<'_>> for BitVec
+        impl<'a> IntoIterator for &BitView<'a>
+
+table::Bits
+    struct Bits<'a>: Clone, Debug, ExactSizeIterator, Iterator
 
 table::Builder
     struct Builder: Clone, Debug, Default
@@ -1377,9 +1403,9 @@ table::Column
         pub fn tdisp(&self) -> Result<Option<&str>>
 
 table::ColumnData
-    enum ColumnData: Clone, Debug, From<BitVec<u8, Msb0>>, PartialEq, RowValues
+    enum ColumnData: Clone, Debug, From<BitVec>, PartialEq, RowValues
         Logical(Vec<Option<bool>>)
-        Bit(BitVec<u8, Msb0>)
+        Bit(BitVec)
         U8(Vec<u8>)
         I16(Vec<i16>)
         I32(Vec<i32>)
@@ -1393,7 +1419,7 @@ table::ColumnData
         pub fn is_empty(&self) -> bool
         pub fn view(&self) -> ColumnView<'_>
         pub const fn as_logical(&self) -> Option<&[Option<bool>]>
-        pub fn as_bit(&self) -> Option<&BitSlice<u8, Msb0>>
+        pub fn as_bit(&self) -> Option<BitView<'_>>
         pub const fn as_u8(&self) -> Option<&[u8]>
         pub const fn as_i16(&self) -> Option<&[i16]>
         pub const fn as_i32(&self) -> Option<&[i32]>
@@ -1403,7 +1429,7 @@ table::ColumnData
         pub const fn as_complex_f32(&self) -> Option<&[Complex<f32>]>
         pub const fn as_complex_f64(&self) -> Option<&[Complex<f64>]>
         pub const fn as_character(&self) -> Option<&[u8]>
-        impl TryFrom<ColumnData> for BitVec<u8, Msb0>
+        impl TryFrom<ColumnData> for BitVec
         impl<T: ColumnElement> From<Vec<T>> for ColumnData
         impl<T: ColumnElement> TryFrom<ColumnData> for Vec<T>
 
@@ -1432,7 +1458,7 @@ table::ColumnSelector
 table::ColumnView
     enum ColumnView<'a>: Clone, Copy, Debug, PartialEq
         Logical(&'a [Option<bool>])
-        Bit(&'a BitSlice<u8, Msb0>)
+        Bit(BitView<'a>)
         U8(&'a [u8])
         I16(&'a [i16])
         I32(&'a [i32])
@@ -1442,10 +1468,10 @@ table::ColumnView
         ComplexF32(&'a [Complex<f32>])
         ComplexF64(&'a [Complex<f64>])
         Character(&'a [u8])
-        pub fn len(&self) -> usize
-        pub fn is_empty(&self) -> bool
+        pub const fn len(&self) -> usize
+        pub const fn is_empty(&self) -> bool
         pub const fn as_logical(&self) -> Option<&'a [Option<bool>]>
-        pub const fn as_bit(&self) -> Option<&'a BitSlice<u8, Msb0>>
+        pub const fn as_bit(&self) -> Option<BitView<'a>>
         pub const fn as_u8(&self) -> Option<&'a [u8]>
         pub const fn as_i16(&self) -> Option<&'a [i16]>
         pub const fn as_i32(&self) -> Option<&'a [i32]>
@@ -1566,7 +1592,7 @@ table::WriteColumn
         pub fn fixed(name: impl Into<String>, data: ColumnData, repeat: usize) -> Self
         pub fn characters(name: impl Into<String>, fields: impl IntoIterator<Item = impl AsRef<[u8]>>, width: usize) -> Result<Self>
         pub fn vla(name: impl Into<String>, rows: Ragged<ColumnData>, width: DescriptorWidth) -> Self
-        pub fn bits(name: impl Into<String>, rows: impl IntoIterator<Item = impl AsRef<BitSlice<u8, Msb0>>>, width: usize) -> Result<Self>
+        pub fn bits(name: impl Into<String>, rows: impl IntoIterator<Item = impl IntoIterator<Item = bool>>, width: usize) -> Result<Self>
         pub fn with_unit(self, unit: impl Into<String>) -> Self
         pub fn with_tdim(self, shape: impl Into<Vec<usize>>) -> Self
         pub const fn with_scaling(self, tscale: f64, tzero: f64) -> Self

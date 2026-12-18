@@ -122,10 +122,7 @@ fn writes_tdim_p_q_vla_and_bit_columns() {
         // 12-bit X column: 2 bytes/row, the 4 bits past the width zeroed.
         WriteColumn::bits(
             "FLAGS",
-            [
-                bitvec![u8, Msb0; 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 0],
-                bitvec![u8, Msb0; 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1],
-            ],
+            &[bit_string("101010111100"), bit_string("000100100011")],
             12,
         )
         .unwrap(),
@@ -200,25 +197,17 @@ fn writes_tdim_p_q_vla_and_bit_columns() {
     // then 0x12, 0x3.
     assert_eq!(
         t.column(4).unwrap().raw().unwrap(),
-        ColumnData::Bit(bitvec![
-            u8, Msb0; 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 1
-        ])
+        ColumnData::Bit(bit_string("101010111100000100100011"))
     );
 }
 
 #[test]
 fn writes_p_q_variable_length_bit_arrays_with_exact_counts_and_padding() {
-    let mut one_bit = bitvec![u8, Msb0; 1; 8];
-    one_bit.truncate(1);
-    let mut p_nine = bitvec![u8, Msb0; 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1];
-    p_nine.truncate(9);
-    let mut q_nine = bitvec![u8, Msb0; 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1];
-    q_nine.truncate(9);
-    assert_eq!(one_bit.as_raw_slice(), &[0xFF]);
-    assert_eq!(p_nine.as_raw_slice(), &[0xAA, 0xFF]);
-    assert_eq!(q_nine.as_raw_slice(), &[0x55, 0x7F]);
-    let p_rows = [BitVec::<u8, Msb0>::new(), one_bit.clone(), p_nine];
-    let q_rows = [BitVec::<u8, Msb0>::new(), one_bit, q_nine];
+    let one_bit = bit_string("1");
+    let p_nine = bit_string("1010_1010 1");
+    let q_nine = bit_string("0101_0101 0");
+    let p_rows = [BitVec::new(), one_bit.clone(), p_nine];
+    let q_rows = [BitVec::new(), one_bit, q_nine];
     let columns = [
         WriteColumn::vla(
             "PFLAGS",
@@ -273,8 +262,8 @@ fn writes_p_q_variable_length_bit_arrays_with_exact_counts_and_padding() {
     let p = table.column(0).unwrap().vla_bits().unwrap();
     let q = table.column(1).unwrap().vla_bits().unwrap();
     for row in 0..3 {
-        assert_eq!(p.row(row), p_rows[row].as_bitslice());
-        assert_eq!(q.row(row), q_rows[row].as_bitslice());
+        assert_eq!(p.row(row), p_rows[row].view());
+        assert_eq!(q.row(row), q_rows[row].view());
     }
     // The decoded rows end at their descriptor counts, 0, 1 and 9 bits: a 1-bit row
     // and a 9-bit one, which share no byte count, stay apart.
@@ -508,12 +497,9 @@ fn binary_character_columns_round_trip_exactly_and_refuse_over_width() {
         } if column == "BAD"
     );
     // A bit row has no padding, so a shorter row is refused as a longer one is.
-    for (row, bits) in [
-        (0, bitvec![u8, Msb0; 1, 0]),
-        (0, bitvec![u8, Msb0; 1, 0, 1, 1]),
-    ] {
+    for (row, bits) in [(0, bit_string("10")), (0, bit_string("1011"))] {
         assert_matches!(
-            WriteColumn::bits("BITS", [bits.clone()], 3),
+            WriteColumn::bits("BITS", [&bits], 3),
             Err(FitsError::BitFieldLengthMismatch { column, row: r, length, width: 3 })
                 if column == "BITS" && r == row && length == bits.len()
         );

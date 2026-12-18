@@ -1,5 +1,6 @@
 #[cfg(feature = "compression")]
 use crate::ascii::ascii_text::AsciiText;
+use crate::bintable::bit_vec::internals::bit_string;
 use crate::bintable::descriptor;
 use crate::bintable::descriptor::DescriptorWidth;
 use crate::bintable::internals::table_header;
@@ -39,8 +40,6 @@ use crate::reader::source::internals::{CountedReader, Counting};
 use crate::reader::*;
 use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::tabular::internals::{lookup_bytes, lookup_header};
-use bitvec::bitvec;
-use bitvec::order::Msb0;
 use num_complex::Complex;
 use std::assert_matches;
 use std::io::Cursor;

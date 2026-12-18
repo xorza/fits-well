@@ -138,8 +138,18 @@ its doc comments show how each one works. Sources: the FITS 4.0 standard
 - **Typed column conversions go through the sealed `ColumnElement` and
   `UnsignedElement`.** Refused: `Sample`, which holds the six `BITPIX` types and none of
   the logical, complex and unsigned ones.
-- **`X` and `PX` decode to bits.** Refused: the packed bytes, which gave a 3-bit and an
-  8-bit row one length.
+- **`X` and `PX` decode to bits, packed in a `BitVec` of the crate's own.** `BitView` is its
+  borrowed twin, bytes with a start and a length in bits, as Arrow's
+  [`BooleanBuffer`](https://docs.rs/arrow-buffer/latest/arrow_buffer/buffer/struct.BooleanBuffer.html).
+  Refused: the packed bytes, which gave a 3-bit and an 8-bit row one length; `Vec<bool>`, as
+  astropy ([`_convert_x`](https://github.com/astropy/astropy/blob/main/astropy/io/fits/fitsrec.py))
+  and cfitsio ([`ffgcx`](https://heasarc.gsfc.nasa.gov/docs/software/fitsio/c/c_user/node82.html))
+  decode it, eight times the memory; the `bitvec` crate, five crates for this one column, and its
+  types in the public API.
+- **The unused low bits of a `BitVec`'s last byte are zero,** so equal bits are equal bytes, as
+  `bit-vec` holds its [last word](https://docs.rs/bit-vec/latest/src/bit_vec/lib.rs.html). A
+  `BitView` lies over a file's bytes, which promise nothing there, so it compares the bits it
+  covers. Refused: a view that masks its bytes, which is a copy.
 - **A tiled-compressed table reads as the table it restores** (§10.3). Refused: a
   separate read, which made a caller check the kind first, and the container, which
   reads quietly wrong.
@@ -486,7 +496,7 @@ its doc comments show how each one works. Sources: the FITS 4.0 standard
 
 ## Crate boundary
 
-- **No re-export of another crate's items.** A caller that names `bitvec` or
+- **No re-export of another crate's items.** A caller that names
   `num_complex` types depends on that crate. Refused: re-exports, which tie callers to
   fits-well's versions.
 - **fits-well maps no file.** A caller maps it and reads it with `from_bytes`. Refused:

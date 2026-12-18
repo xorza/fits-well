@@ -1,12 +1,11 @@
 //! The `TFORMn` element kind and the per-kind decode dispatch it selects.
 
-use bitvec::order::Msb0;
-use bitvec::vec::BitVec;
-use bitvec::view::BitView;
 use num_complex::Complex;
 use std::mem;
 
 use crate::allocation;
+use crate::bintable::bit_vec::BitVec;
+use crate::bintable::bit_view::BitView;
 use crate::bintable::column_data::ColumnData;
 use crate::endian::{decode_be_cells, decode_be_cells_into};
 use crate::fits_error::Result;
@@ -130,15 +129,13 @@ impl ElementKind {
         let bytes = |cells: I| cells.map(|cell: Cell<'a>| cell.bytes);
         match self {
             Self::Bit => {
-                let mut storage = match mem::replace(out, ColumnData::U8(Vec::new())) {
-                    ColumnData::Bit(bits) => bits.into_vec(),
-                    _ => Vec::new(),
+                let mut bits = match mem::replace(out, ColumnData::U8(Vec::new())) {
+                    ColumnData::Bit(bits) => bits,
+                    _ => BitVec::new(),
                 };
-                storage.clear();
-                allocation::try_reserve_exact(&mut storage, capacity.div_ceil(8))?;
-                let mut bits = BitVec::<u8, Msb0>::from_vec(storage);
+                bits.restart(capacity)?;
                 for cell in cells {
-                    bits.extend_from_bitslice(&cell.bytes.view_bits::<Msb0>()[..cell.count]);
+                    bits.extend_from_view(BitView::new(cell.bytes, cell.count));
                 }
                 *out = ColumnData::Bit(bits);
                 Ok(())

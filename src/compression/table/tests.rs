@@ -1,12 +1,11 @@
 use crate::fits_error::CompressedDataDefect;
 use crate::fits_error::CompressionFeature;
 use crate::internals::whole_column::WholeColumn;
-use bitvec::order::Msb0;
-use bitvec::vec::BitVec;
 use std::assert_matches;
 use std::ops::Range;
 
 use crate::bintable::Table;
+use crate::bintable::bit_vec::BitVec;
 use crate::bintable::column_data::ColumnData;
 use crate::bintable::descriptor;
 use crate::bintable::descriptor::{DescriptorWidth, PqDescriptor};
@@ -166,11 +165,7 @@ fn reads_nocompress_table_columns() {
 #[test]
 fn table_codecs_are_the_ones_cfitsio_reads() {
     let rows = 3;
-    let bits: [BitVec<u8, Msb0>; 3] = [
-        BitVec::repeat(true, 5),
-        BitVec::repeat(false, 5),
-        BitVec::repeat(true, 5),
-    ];
+    let flags = [[true; 5], [false; 5], [true; 5]];
     let table = Builder::with_columns(
         rows,
         vec![
@@ -178,7 +173,7 @@ fn table_codecs_are_the_ones_cfitsio_reads() {
                 "L",
                 ColumnData::Logical(vec![Some(true), None, Some(false)]),
             ),
-            WriteColumn::bits("X", &bits, 5).unwrap(),
+            WriteColumn::bits("X", flags, 5).unwrap(),
             WriteColumn::characters("A", ["a", "bc", "def"], 3).unwrap(),
             WriteColumn::scalar("B", ColumnData::U8(vec![1, 2, 3])),
             WriteColumn::scalar("I", ColumnData::I16(vec![1, 2, 3])),
@@ -351,13 +346,10 @@ fn compressed_table_vla_round_trips_all_table_codecs() {
         )
         .unwrap()
     };
-    let bits = Ragged::from_rows((0..rows).map(|row| {
-        ColumnData::Bit(
-            (0..row % 11)
-                .map(|bit| bit % 3 == 0)
-                .collect::<BitVec<u8, Msb0>>(),
-        )
-    }))
+    let bits = Ragged::from_rows(
+        (0..rows)
+            .map(|row| ColumnData::Bit((0..row % 11).map(|bit| bit % 3 == 0).collect::<BitVec>())),
+    )
     .unwrap();
     let table = Builder::with_columns(
         rows,

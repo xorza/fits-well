@@ -10,8 +10,6 @@
 use std::env;
 use std::fs::File;
 
-use bitvec::bitvec;
-use bitvec::order::Msb0;
 use fits_well::table::{Builder, ColumnData, DescriptorWidth, Ragged, WriteColumn};
 use fits_well::{FitsReader, FitsWriter};
 
@@ -48,9 +46,9 @@ fn main() -> fits_well::Result<()> {
         .push(WriteColumn::bits(
             "FLAGS",
             [
-                bitvec![u8, Msb0; 1, 0, 1],
-                bitvec![u8, Msb0; 0, 0, 0],
-                bitvec![u8, Msb0; 1, 1, 0],
+                [true, false, true],
+                [false, false, false],
+                [true, true, false],
             ],
             3,
         )?)?;
@@ -97,10 +95,7 @@ fn main() -> fits_well::Result<()> {
     table.column("FLUXES")?.vla_physical_into(&mut fluxes)?;
     println!("FLUXES {:?}", fluxes.iter().collect::<Vec<_>>());
     let flags = table.column("FLAGS")?.bits()?;
-    println!(
-        "FLAGS  {:?}",
-        flags.iter().map(ToString::to_string).collect::<Vec<_>>()
-    );
+    println!("FLAGS  {:?}", flags.iter().collect::<Vec<_>>());
 
     // A large table reads in parts: rows 1 and 2, two columns of row 2, one cell.
     let rows = reader.read_table_rows(1, 1..3)?;

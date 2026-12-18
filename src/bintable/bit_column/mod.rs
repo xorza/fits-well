@@ -2,10 +2,7 @@
 
 use std::ops::Index;
 
-use bitvec::order::Msb0;
-use bitvec::slice::BitSlice;
-use bitvec::view::BitView;
-
+use crate::bintable::bit_view::BitView;
 use crate::bintable::element_kind::ElementKind;
 use crate::bintable::table_view::TableView;
 use crate::bintable::tform::Storage;
@@ -15,15 +12,15 @@ use crate::bintable::tform::Storage;
 /// (rectangular, `row_count × repeat`) or
 /// [`ColumnReader::vla_bits`](crate::table::ColumnReader::vla_bits)
 /// (jagged `PX`/`QX`). Bits are MSB-first (§7.3.2) and viewed in place over the data
-/// unit, so this borrows the table and can't outlive it. Rows are full `bitvec` slices.
+/// unit, so this borrows the table and can't outlive it. Each row is a [`BitView`].
 ///
 /// ```
 /// # fn read(table: &fits_well::table::Table, row: usize) -> fits_well::Result<()> {
 /// let flags = table.column("DQ")?.bits()?;
 /// let bit = flags[(row, 3)];             // bool (panics out of range)
-/// let bit = flags[row][3];               // same, via the row slice
+/// let bit = flags.row(row)[3];           // same, via the row
 /// let bit = flags.get(row, 3);           // Option<bool> (checked)
-/// let set = flags[row].count_ones();     // bitvec ops on the row
+/// let set = flags.row(row).iter().filter(|&bit| bit).count();
 /// # Ok(())
 /// # }
 /// ```
@@ -48,9 +45,9 @@ impl<'a> BitColumn<'a> {
         self.table.extent.row_count == 0
     }
 
-    /// Row `r`'s bits as a borrowed [`BitSlice`], MSB-first, with the source lifetime.
+    /// Row `r`'s bits as a borrowed [`BitView`], MSB-first, with the source lifetime.
     /// Panics if `r >= len()`.
-    pub fn row(&self, r: usize) -> &'a BitSlice<u8, Msb0> {
+    pub fn row(&self, r: usize) -> BitView<'a> {
         assert!(
             r < self.table.extent.row_count,
             "row {r} out of bounds ({} rows)",
@@ -58,7 +55,7 @@ impl<'a> BitColumn<'a> {
         );
         let col = &self.table.columns[self.index];
         if col.tform.storage() == Storage::Fixed {
-            &self.table.cell(col, r).view_bits::<Msb0>()[..col.tform.repeat()]
+            BitView::new(self.table.cell(col, r), col.tform.repeat())
         } else {
             // The span was bounds-checked by `vla_bits`, so the lookup can't fail.
             let descriptor = self
@@ -66,13 +63,13 @@ impl<'a> BitColumn<'a> {
                 .pq_descriptor(col, r)
                 .expect("vla_bits validated every descriptor");
             if descriptor.count == 0 {
-                return BitSlice::empty();
+                return BitView::new(&[], 0);
             }
             let cell = self
                 .table
                 .pq_payload(descriptor, ElementKind::Bit)
                 .expect("vla_bits validated every heap span");
-            &cell.view_bits::<Msb0>()[..descriptor.count]
+            BitView::new(cell, descriptor.count)
         }
     }
 
@@ -81,11 +78,10 @@ impl<'a> BitColumn<'a> {
         if row >= self.table.extent.row_count {
             return None;
         }
-        let bits = self.row(row);
-        (col < bits.len()).then(|| bits[col])
+        self.row(row).get(col)
     }
 
-    /// The rows, each a borrowed [`BitSlice`].
+    /// The rows, each a borrowed [`BitView`].
     pub const fn iter(&self) -> BitRows<'a> {
         BitRows {
             column: *self,
@@ -95,7 +91,7 @@ impl<'a> BitColumn<'a> {
 }
 
 impl<'a> IntoIterator for BitColumn<'a> {
-    type Item = &'a BitSlice<u8, Msb0>;
+    type Item = BitView<'a>;
     type IntoIter = BitRows<'a>;
 
     fn into_iter(self) -> BitRows<'a> {
@@ -104,7 +100,7 @@ impl<'a> IntoIterator for BitColumn<'a> {
 }
 
 impl<'a> IntoIterator for &BitColumn<'a> {
-    type Item = &'a BitSlice<u8, Msb0>;
+    type Item = BitView<'a>;
     type IntoIter = BitRows<'a>;
 
     fn into_iter(self) -> BitRows<'a> {
@@ -120,9 +116,9 @@ pub struct BitRows<'a> {
 }
 
 impl<'a> Iterator for BitRows<'a> {
-    type Item = &'a BitSlice<u8, Msb0>;
+    type Item = BitView<'a>;
 
-    fn next(&mut self) -> Option<&'a BitSlice<u8, Msb0>> {
+    fn next(&mut self) -> Option<BitView<'a>> {
         if self.next == self.column.len() {
             return None;
         }
@@ -138,23 +134,13 @@ impl<'a> Iterator for BitRows<'a> {
 
 impl ExactSizeIterator for BitRows<'_> {}
 
-/// `bits[row]` is row `row`'s [`BitSlice`] (panics out of range, like slice indexing);
-/// `bits[row][col]` is the bit. Use [`BitColumn::get`] for the checked element.
-impl Index<usize> for BitColumn<'_> {
-    type Output = BitSlice<u8, Msb0>;
-
-    fn index(&self, row: usize) -> &BitSlice<u8, Msb0> {
-        self.row(row)
-    }
-}
-
 /// `bits[(row, col)]` is the bit at that cell (panics out of range) — the matrix-style
 /// counterpart of [`BitColumn::get`].
 impl Index<(usize, usize)> for BitColumn<'_> {
     type Output = bool;
 
     fn index(&self, (row, col): (usize, usize)) -> &bool {
-        &self.row(row)[col]
+        self.row(row).at(col)
     }
 }
 
