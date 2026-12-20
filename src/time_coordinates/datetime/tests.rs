@@ -140,7 +140,6 @@ fn datetime_constructor_checks_each_field() {
             "{hour}:{minute}:{second}"
         );
     }
-    // The constructor holds the year range the text forms hold.
     for year in [-100_000, 100_000] {
         assert_matches!(
             Datetime::date(year, 1, 1),

@@ -32,7 +32,6 @@ fn assert_f2v_at_two_pixels(velocity: f64) {
     );
 }
 
-/// A velocity from a frequency or a wavelength needs the rest value it is relative to.
 #[test]
 fn velocity_of_a_frequency_or_wavelength_needs_a_rest_value() {
     assert_matches!(

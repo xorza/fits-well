@@ -223,7 +223,6 @@ impl ScratchDir {
         Self { path }
     }
 
-    /// The path of the file `name` in this directory.
     pub(crate) fn file(&self, name: &str) -> PathBuf {
         self.path.join(name)
     }

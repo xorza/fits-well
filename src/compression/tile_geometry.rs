@@ -29,7 +29,6 @@ pub(super) struct Bands {
 }
 
 impl Bands {
-    /// The tiles of band `band`.
     pub(super) const fn tiles_of(self, band: usize) -> Range<usize> {
         band * self.tiles..(band + 1) * self.tiles
     }

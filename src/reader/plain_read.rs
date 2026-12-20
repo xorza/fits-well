@@ -57,7 +57,6 @@ impl<'a> StoredRuns<'a> {
         }
     }
 
-    /// The shape of the region.
     pub(super) const fn shape(&self) -> &'a [usize] {
         match self {
             Self::All { shape, .. } => shape,

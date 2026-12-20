@@ -99,7 +99,6 @@ impl UnsignedData {
         }
     }
 
-    /// An empty buffer of `kind`.
     pub(crate) const fn empty(kind: UnsignedKind) -> Self {
         match kind {
             UnsignedKind::I8 => Self::I8(Vec::new()),

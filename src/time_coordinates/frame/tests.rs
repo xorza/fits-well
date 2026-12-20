@@ -336,7 +336,6 @@ fn frame_resolves_reference_and_relative_times() {
     );
 }
 
-/// A keyword and its value.
 type Card = (&'static str, Value);
 
 /// A relative time lands at the reference plus its value in the unit, after the clock

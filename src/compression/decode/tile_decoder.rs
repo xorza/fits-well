@@ -267,7 +267,6 @@ impl TileDecoder {
             TileSource::Uncompressed(cell) => match cell.element_type {
                 kind if kind == F::KIND => F::decode_be(cell.bytes, out),
                 ElementKind::F32 | ElementKind::F64 => F::decode_other_be(cell.bytes, out),
-                // The raw bytes of the floats.
                 ElementKind::U8 => {
                     if cell.bytes.len() != tile_bytes {
                         return Err(SizeUnit::Bytes.mismatch(tile_bytes, cell.bytes.len()));

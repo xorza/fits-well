@@ -240,7 +240,6 @@ pub(crate) fn assert_round_trip(
     }
 }
 
-/// A one-axis image header.
 pub(crate) fn axis_header(ctype: &str, cunit: &str, crpix: f64, crval: f64, cdelt: f64) -> Header {
     let mut header = Header::new();
     header

@@ -83,7 +83,6 @@ fn special_columns() -> memory::Written {
     memory::written(|w| w.write_table(&table, None))
 }
 
-/// The bytes of the `QVLA` descriptor of row 1 in `bytes`.
 fn qvla_descriptor_of_row_1(bytes: &[u8]) -> Range<usize> {
     let reader = FitsReader::from_bytes(bytes).unwrap();
     let schema = reader.hdus[1].table_schema().unwrap();

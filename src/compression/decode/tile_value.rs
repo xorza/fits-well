@@ -39,7 +39,6 @@ impl<'a, T: Copy> TileValue<'a, T> {
         matches!(self, Self::Absent)
     }
 
-    /// The value for tile `tile`.
     pub(super) fn at(&self, tile: usize) -> Option<T> {
         match self {
             Self::Absent => None,

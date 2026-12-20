@@ -91,7 +91,6 @@ impl<'a> TableView<'a> {
         &self.bytes[start..start + col.tform.byte_width()]
     }
 
-    /// The descriptor of array column `col` in row `row`.
     pub(crate) fn pq_descriptor(&self, col: &Column, row: usize) -> Result<PqDescriptor> {
         let width = col
             .tform

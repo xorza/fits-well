@@ -46,7 +46,6 @@ fn data_checksum_summed_during_the_decode_reads_the_unit_once() {
         );
     }
 
-    // The whole image in one summed section is the image written, and its sum is valid.
     let mut reader = bytes.slice();
     let mut whole = reader.image(0).unwrap().with_checksums();
     assert_eq!(whole.read(&[0..7, 0..5]).unwrap().samples, image.samples);

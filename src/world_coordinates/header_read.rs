@@ -21,7 +21,6 @@ pub(super) struct AxisValues {
     pub(super) cdelt: Vec<f64>,
 }
 
-/// The [`AxisValues`] of the description `alt` of `header`, of `naxis` axes.
 pub(super) fn axis_values(header: &Header, alt: &str, naxis: usize) -> Result<AxisValues> {
     let family = |prefix: &str, default: f64| -> Result<Vec<f64>> {
         (1..=naxis)
@@ -128,21 +127,18 @@ pub(super) fn value(header: &Header, keyword: impl Into<Option<Keyword>>) -> Opt
         .expect("a `Keyword` argument needs no conversion")
 }
 
-/// [`value`] for a real keyword.
 pub(super) fn real(header: &Header, keyword: impl Into<Option<Keyword>>) -> Result<Option<f64>> {
     keyword
         .into()
         .map_or(Ok(None), |keyword| header.get_real(keyword))
 }
 
-/// [`value`] for a text keyword.
 pub(super) fn text(header: &Header, keyword: impl Into<Option<Keyword>>) -> Result<Option<&str>> {
     keyword
         .into()
         .map_or(Ok(None), |keyword| header.get_text(keyword))
 }
 
-/// [`value`] for an integer keyword.
 pub(super) fn integer(header: &Header, keyword: impl Into<Option<Keyword>>) -> Result<Option<i64>> {
     keyword
         .into()

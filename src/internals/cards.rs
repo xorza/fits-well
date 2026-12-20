@@ -10,7 +10,6 @@ use crate::header_model::{Header, Signing, Space, keywords};
 /// The report of an HDU whose `DATASUM` and `CHECKSUM` both verify.
 pub(crate) const VALID: ChecksumReport = report(ChecksumStatus::Valid, ChecksumStatus::Valid);
 
-/// The report of `DATASUM` and `CHECKSUM` statuses `datasum` and `checksum`.
 pub(crate) const fn report(datasum: ChecksumStatus, checksum: ChecksumStatus) -> ChecksumReport {
     ChecksumReport { datasum, checksum }
 }
@@ -58,7 +57,6 @@ pub(crate) fn structural(xtension: Option<&str>, bitpix: i64, axes: &[i64]) -> H
     header
 }
 
-/// The header of `cards`, in order.
 pub(crate) fn header_of(cards: &[(&str, Value)]) -> Header {
     let mut header = Header::new();
     for (keyword, value) in cards {
@@ -67,7 +65,6 @@ pub(crate) fn header_of(cards: &[(&str, Value)]) -> Header {
     header
 }
 
-/// Assert that `header` holds each of `cards`.
 #[track_caller]
 pub(crate) fn assert_cards(header: &Header, cards: &[(&str, Value)]) {
     for (keyword, value) in cards {

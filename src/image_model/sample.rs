@@ -32,13 +32,11 @@ pub(crate) mod sealed {
         reason = "sealed: outside code may use it, never name it"
     )]
     pub unsafe trait Raw: Copy + Default + PartialEq {
-        /// `samples`, viewed.
         fn view(samples: &[Self]) -> View<'_>;
 
         /// The samples of `view` when they are of this type.
         fn of(view: View<'_>) -> Option<&[Self]>;
 
-        /// `samples`, owned.
         fn data(samples: Vec<Self>) -> Data;
 
         /// The samples of `data` when they are of this type, and `data` back otherwise.

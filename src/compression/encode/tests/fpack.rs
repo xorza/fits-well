@@ -46,7 +46,6 @@ fn dither_seed_comes_from_every_sample() {
         Dither::Subtractive1(DitherSeed::fixed(17).unwrap()),
     );
     assert_eq!(zdither0(&fixed), 17);
-    // The default tiles are rows of 24 samples.
     let mut reader = FitsReader::from_bytes(&fixed).unwrap();
     assert_within_half_a_step(&mut reader, &first, 24, "fixed seed");
 }

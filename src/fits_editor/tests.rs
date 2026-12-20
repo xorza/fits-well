@@ -39,7 +39,6 @@ fn plain_file() -> Vec<u8> {
     three_hdus(memory::memory_writer())
 }
 
-/// The bytes of `file` outside `range`.
 fn outside(file: &[u8], range: std::ops::Range<usize>) -> Vec<u8> {
     [&file[..range.start], &file[range.end..]].concat()
 }

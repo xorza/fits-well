@@ -196,7 +196,6 @@ pub(crate) struct SceneFile {
 }
 
 impl SceneFile {
-    /// `input` in plain storage.
     pub(crate) const fn plain(input: SceneInput) -> Self {
         Self {
             input,
@@ -204,7 +203,6 @@ impl SceneFile {
         }
     }
 
-    /// Each frame in plain storage.
     pub(crate) fn plain_frames() -> impl Iterator<Item = Self> {
         samples::BITPIXES
             .into_iter()

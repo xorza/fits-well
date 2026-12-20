@@ -90,7 +90,6 @@ impl Codec {
         let (bytes, reordered) = if self.shuffle <= 1 {
             (room(expected), 0)
         } else {
-            // The shuffled bytes inflate; the unshuffle fills `bytes` to the size.
             (expected, room(expected))
         };
         GzipCapacities {

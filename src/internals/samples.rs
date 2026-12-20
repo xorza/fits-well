@@ -27,7 +27,6 @@ pub(crate) const fn linear(bscale: f64, bzero: f64) -> Scaling {
     }
 }
 
-/// Every `BITPIX`.
 pub(crate) const BITPIXES: [Bitpix; 6] = [
     Bitpix::U8,
     Bitpix::I16,
@@ -178,7 +177,6 @@ pub(crate) fn nan_blind_of<T: Bits>(values: &[T]) -> Vec<Option<u64>> {
         .collect()
 }
 
-/// The bit pattern of each of `values`.
 pub(crate) fn bits_of<T: Bits>(values: &[T]) -> Vec<u64> {
     values.iter().map(|&value| value.bits()).collect()
 }

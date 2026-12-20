@@ -118,10 +118,8 @@ impl Selection {
 /// Where a selection reads a table's data unit from: the file, through the reader, or
 /// tiles decoded into memory. Ranges are relative to the start of the data unit.
 pub(crate) trait Fetch {
-    /// Append the bytes of `range` to `out`.
     fn append(&mut self, range: Range<usize>, out: &mut Vec<u8>) -> Result<()>;
 
-    /// The bytes of `range`, borrowed.
     fn bytes(&mut self, range: Range<usize>) -> Result<&[u8]>;
 }
 

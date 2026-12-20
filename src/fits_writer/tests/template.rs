@@ -103,7 +103,6 @@ fn empty_primary_carries_the_template_only_as_the_first_hdu() {
     );
     assert_eq!(writer.sink.get_ref().len(), written_len);
 
-    // The table follows the caller's primary, not an automatic second one.
     let mut reader = FitsReader::from_bytes(writer.sink.get_ref()).unwrap();
     assert_eq!(reader.hdus().len(), 2);
     let primary = &reader.hdus[0];

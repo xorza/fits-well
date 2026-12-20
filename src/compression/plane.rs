@@ -15,7 +15,6 @@ pub(super) enum IntBitpix {
     I64,
 }
 
-/// A float `BITPIX`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum FloatBitpix {
     F32,

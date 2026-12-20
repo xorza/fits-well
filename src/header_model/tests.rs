@@ -291,7 +291,6 @@ fn continue_records_reassemble_a_long_string() {
              Low 21C. Winds NNE at 5 to 10 mph."
         )
     );
-    // The two CONTINUE records are folded into the value card, not stored.
     assert_eq!(h.records.len(), 1);
 }
 
@@ -371,7 +370,6 @@ fn builder_sets_replaces_and_indexes_keywords() {
     h.set_internal(keywords::BITPIX, -32);
     assert_eq!(h.get_integer(keywords::BITPIX).unwrap(), Some(-32));
     assert_eq!(h.records.len(), 3);
-    // The attached comment survives on its card.
     assert_eq!(h.records[0].comment(), Some("conforms"));
 
     #[cfg(feature = "compression")]
@@ -524,7 +522,6 @@ fn set_refuses_invalid_and_reserved_names_without_changes() {
     assert!(header.records.is_empty());
 }
 
-/// A commentary name carries no value, nor an inline comment.
 #[test]
 fn commentary_name_takes_no_value_nor_comment() {
     let mut header = Header::new();
@@ -950,7 +947,6 @@ fn signed_render_sets_the_checksums_in_place() {
     );
 }
 
-/// Three records, then `END`, then blank records to the end of the one block.
 #[test]
 fn render_ends_in_end_then_blank_records_to_the_block() {
     let rendered = cards::rendered(&cards::from_card_lines(&[

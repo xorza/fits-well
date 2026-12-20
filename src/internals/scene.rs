@@ -358,7 +358,6 @@ pub(crate) fn ccd_name(ccd: usize) -> String {
     format!("CCD{ccd}")
 }
 
-/// The rows of [`spectra`].
 pub(crate) const SPECTRA_ROWS: usize = 2000;
 
 /// The samples of each row of [`spectra`], 1000 to 4000.

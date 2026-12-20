@@ -307,7 +307,6 @@ fn table_round_trips_through_write_and_read() {
 
     assert_eq!(r.hdus().len(), 2); // auto dataless primary + the TABLE
     assert_eq!(r.hdus[1].kind, HduKind::AsciiTable);
-    // The header alone gives the schema the read gives.
     let schema = r.hdus[1].ascii_schema().unwrap().clone();
     assert_eq!((schema.row_count(), schema.row_len()), (2, 19));
     assert_eq!(schema.column_index("x").unwrap(), Some(2));
@@ -469,7 +468,6 @@ fn write_emits_tscal_tzero_tnull_and_round_trips() {
         AsciiColumnData::Integer(vec![Some(5), Some(10)])
     );
     assert_eq!(t.column(0).unwrap().physical().unwrap(), vec![110.0, 120.0]);
-    // The TNULL-marked float cell reads back as NaN.
     let flux = t.column(1).unwrap().physical().unwrap();
     assert_eq!(
         samples::nan_blind_of(&flux),

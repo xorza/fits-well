@@ -64,7 +64,6 @@ fn matrix_product_applies_reference_pixel_offsets_while_accumulating() {
     for (axis, &value) in intermediate.iter().enumerate() {
         assert_eq!(transform.intermediate_axis(axis, &pixel, offsets), value);
     }
-    // The inverse direction returns the pixel the intermediate came from, in place.
     transform.pixel(&mut intermediate).unwrap();
     tolerance::assert_close(
         &intermediate,
