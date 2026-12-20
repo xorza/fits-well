@@ -67,8 +67,10 @@ all. Code must build in each, and its tests pass in the first two.
 
 ## Test code
 
-`internals` is the one feature for what only tests and benches build; the
-crate's dev-dependency on itself turns it on. Code a bench or an integration
+`internals` is the one feature for what only tests and benches build; every
+alias that builds a test or a bench turns it on, by `--all-features` or
+`--features internals`. The crate does not dev-depend on itself: the edge made
+cargo build its unit tests after its library. Code a bench or an integration
 test reaches is gated `#[cfg(feature = "internals")]`; a reach-in only the
 crate's own unit tests call is gated `#[cfg(test)]`. Never
 `any(test, feature = "internals")`.

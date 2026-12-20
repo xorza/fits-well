@@ -11,11 +11,11 @@ rustflags = ["-C", "target-cpu=x86-64-v3"]
 # `build.warnings` denies cargo's own lints, as `unused_dependencies`, which clippy's `-D warnings`
 # leaves out.
 gate-lint = "clippy --all-targets --all-features --keep-going --config build.warnings=\"deny\" -- -D warnings"
-gate-lint-compression = "clippy --all-targets --no-default-features --features compression --keep-going --config build.warnings=\"deny\" -- -D warnings"
-gate-lint-bare = "clippy --all-targets --no-default-features --keep-going --config build.warnings=\"deny\" -- -D warnings"
+gate-lint-compression = "clippy --all-targets --no-default-features --features compression,internals --keep-going --config build.warnings=\"deny\" -- -D warnings"
+gate-lint-bare = "clippy --all-targets --no-default-features --features internals --keep-going --config build.warnings=\"deny\" -- -D warnings"
 gate-ship = "clippy --keep-going --config build.warnings=\"deny\" -- -D warnings"
 gate-test = "test --tests --no-fail-fast --all-features"
-gate-test-compression = "test --tests --no-fail-fast --no-default-features --features compression"
+gate-test-compression = "test --tests --no-fail-fast --no-default-features --features compression,internals"
 # `-D warnings` through a `cfg(all())` entry, as an env `RUSTDOCFLAGS` would replace the one Darkroom's
 # config holds for x86-64-v3.
 gate-doc = 'doc --no-deps --document-private-items --all-features --keep-going --config target."cfg(all())".rustdocflags=["-D","warnings"]'

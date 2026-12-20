@@ -51,10 +51,6 @@ num-complex = "0.4"
 rayon = { version = "1", optional = true }
 thiserror = "2.0"
 
-# No default features, so a `--no-default-features` run stays one.
-[dev-dependencies]
-fits-well = { path = ".", default-features = false, features = ["internals"] }
-
 [features]
 compression = ["dep:flate2"]
 default = ["parallel"]
@@ -176,6 +172,7 @@ unescaped_backticks = "warn"
 debug = "line-tables-only"
 lto = "off"
 opt-level = 1
+split-debuginfo = "unpacked"
 
 [profile.dev.package."*"]
 debug = false
