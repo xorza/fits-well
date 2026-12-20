@@ -1,8 +1,7 @@
-//! `PLIO_1` tile codec — the IRAF PLIO line-list RLE (a port of cfitsio's
-//! `pl_l2pi`/`pl_p2li`). The compressed cell is an i16 instruction list (opcode in
-//! the top nibble, 12-bit data) that programs a run-length mask, tracking a
-//! current "high" value `pv`. PLIO is a *mask* codec: values must be non-negative
-//! and fit in 24 bits; the encoder rejects values outside that lossless domain.
+//! `PLIO_1` tile codec: the IRAF PLIO line-list RLE, a port of cfitsio's `pl_l2pi` and
+//! `pl_p2li`. The cell is an i16 instruction list (opcode in the top nibble, 12-bit data)
+//! that programs a run-length mask around a current "high" value `pv`. Values must be
+//! non-negative and fit in 24 bits; the encoder rejects others.
 
 use crate::compression::plane::IntSamples;
 use crate::fits_error::CompressionFeature;
@@ -21,10 +20,9 @@ pub(super) struct Codec {
 const STREAM_RANGE: RangeInclusive<i64> = 0..=0xFF_FFFF;
 
 impl Codec {
-    /// Refuses the first sample of an image, in the order of its samples, whose stream
-    /// value, the sample plus the offset, the format cannot hold. The whole image is checked
-    /// before its tiles, so the sample named is the same for any tiling, and with or
-    /// without `parallel`.
+    /// Refuses the first sample of an image whose stream value (sample plus offset) the
+    /// format cannot hold. The whole image is checked before its tiles, so the sample named
+    /// is the same for any tiling and with or without `parallel`.
     pub(super) fn check(self, samples: IntSamples<'_>) -> Result<()> {
         match samples {
             IntSamples::U8(values) => self.check_values(values, u8::MIN.into()..=u8::MAX.into()),
@@ -34,8 +32,8 @@ impl Codec {
         }
     }
 
-    /// The check of `values`, of a type that holds `held`: when the stream holds each
-    /// value of the type, no sample is read.
+    /// Checks `values` of a type that holds `held`; no sample is read when the stream holds
+    /// every value of the type.
     fn check_values<T: Copy + Into<i64>>(
         self,
         values: &[T],
@@ -78,9 +76,8 @@ impl Codec {
             "PLIO samples checked before the tiles"
         );
 
-        // Header words (1-based lldst[1..=7]): the `-100` at index 3 selects the
-        // 30-bit-length form the decoder reads from words 4/5; index 2 (=7) is the
-        // header length, so instructions begin at word 8.
+        // Header words (1-based lldst[1..=7]): `-100` at index 3 selects the 30-bit length
+        // form read from words 4/5; index 2 (=7) is the header length.
         let mut ll = Words::new(out);
         for word in [0, 7, -100, 0, 0, 0, 0] {
             ll.push(word);
@@ -182,8 +179,6 @@ impl Codec {
         Ok(())
     }
 
-    /// Decode the big-endian line list `bytes` into `count` values, less the offset, in
-    /// `px`.
     pub(super) fn decode(self, bytes: &[u8], count: usize, px: &mut Vec<i64>) -> Result<()> {
         if !bytes.len().is_multiple_of(2) {
             return Err(FitsError::UnexpectedEof);
@@ -198,7 +193,7 @@ impl Codec {
     }
 }
 
-/// The big-endian i16 words of a line list, appended to a buffer from `start` on.
+/// The big-endian i16 words of a line list, appended to a buffer from `start`.
 #[derive(Debug)]
 struct Words<'a> {
     out: &'a mut Vec<u8>,
@@ -231,8 +226,8 @@ impl<'a> Words<'a> {
     }
 }
 
-/// The count of leading `values` equal to `value`. Whole chunks compare without an early
-/// exit, which vectorizes; the first chunk that differs is searched one value at a time.
+/// The count of leading `values` equal to `value`. Whole chunks compare without an early exit
+/// to vectorize; the first differing chunk is searched per value.
 #[expect(
     clippy::needless_bitwise_bool,
     reason = "a lazy `&&` puts a branch in each compare, which stops the vectorizing"
@@ -247,8 +242,7 @@ fn run_len(values: &[i64], value: i64) -> usize {
     whole + values[whole..].iter().take_while(|&&v| v == value).count()
 }
 
-/// A list length as the two 15-bit header words that hold it, low first; a list of
-/// 2³⁰ words or more has no such form.
+/// A list length as two 15-bit header words, low first; 2³⁰ words or more has no such form.
 fn length_words(total: usize) -> Result<[i16; 2]> {
     let word = |value: usize| i16::try_from(value).ok();
     match (word(total % 32768), word(total / 32768)) {
@@ -267,8 +261,7 @@ impl BeWords<'_> {
         self.0.len() / 2
     }
 
-    /// The word at `index`, or the end of the stream: the error is built on its own path,
-    /// not on each word an eager `ok_or` would build and drop.
+    /// The word at `index`, or the end of the stream; the error is built only on failure.
     fn word(self, index: usize) -> Result<i16> {
         let Some(bytes) = index
             .checked_mul(2)

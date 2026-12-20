@@ -1,5 +1,5 @@
-//! The zenithal kernels: the polynomial, the perspective-free forms and their digits
-//! next to the pole and the centre.
+//! The zenithal kernels: the polynomial, the perspective-free forms and their digits next to
+//! the pole and the centre.
 
 use crate::world_coordinates::projection::tests::*;
 
@@ -28,11 +28,10 @@ fn sin_keeps_its_digits_next_to_the_centre() {
     );
 }
 
-/// Next to the native pole the colatitude crosses each projection as an `f64` of its
-/// own, so a round trip keeps ζ to an ulp each way, where θ in degrees rounds at
-/// 1.4e-14°, 2.5e-16 rad: all of ζ = 1e-15. The sweep holds each formula that
-/// carries ζ: the zenithals from ζ itself, and SIN and SZP from their depth
-/// σ = 1 − sin θ.
+/// Next to the native pole the colatitude crosses each projection as an `f64` of its own, so a
+/// round trip keeps ζ to an ulp each way, where θ in degrees rounds at 1.4e-14°, 2.5e-16 rad:
+/// all of ζ = 1e-15. The sweep holds each formula that carries ζ: the zenithals from ζ itself,
+/// and SIN and SZP from their depth σ = 1 − sin θ.
 #[test]
 fn next_to_the_pole_the_colatitude_keeps_its_digits() {
     use Projection::*;
@@ -61,9 +60,9 @@ fn next_to_the_pole_the_colatitude_keeps_its_digits() {
     }
 }
 
-/// The ZPN inverse stays on the branch inside the first point of inflection, where it
-/// inverts the forward map; `plane_points_without_a_world_point_are_refused` holds the
-/// radius past the polynomial's maximum.
+/// The ZPN inverse stays on the branch inside the first point of inflection, where it inverts
+/// the forward map; `plane_points_without_a_world_point_are_refused` holds the radius past the
+/// polynomial's maximum.
 #[test]
 fn zpn_inverts_only_inside_its_inflection() {
     let cubic = pv(&[0.0, 1.0, 0.0, -0.5]);

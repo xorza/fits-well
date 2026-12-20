@@ -6,7 +6,6 @@ use crate::internals::cards;
 use crate::internals::rng::SplitMix;
 use std::assert_matches;
 
-/// The name of each record of `header`, as text; `""` for none.
 fn names(header: &Header) -> Vec<String> {
     header
         .iter()
@@ -31,7 +30,6 @@ fn sample() -> Header {
     ])
 }
 
-/// A valued record's text value; `None` for any other record.
 fn valued_text(record: RecordView<'_>) -> Option<&str> {
     match record {
         RecordView::Valued { value, .. } | RecordView::Hierarch { value, .. } => value.as_text(),
@@ -52,8 +50,7 @@ fn keyword_lookup_returns_first_occurrence() {
     let h = sample();
     assert_eq!(h.get_text(keywords::OBJECT).unwrap(), Some("Cygnus X-1"));
     assert_eq!(h.get("MISSING").unwrap(), None);
-    // A name and its preset look up the same card; a name that is no keyword is an
-    // error, not an absent card.
+    // A name and its preset look up the same card; a name that is no keyword is an error.
     assert_eq!(
         h.get("NAXIS1").unwrap(),
         h.get(keywords::NAXIS.indexed(1).unwrap()).unwrap()
@@ -64,8 +61,7 @@ fn keyword_lookup_returns_first_occurrence() {
             Err(FitsError::InvalidKeyword { name: n }) if n == name
         );
     }
-    // The inline comment reads like a value: the first card's, trimmed; `None` for a
-    // card without one and for an absent card.
+    // The inline comment reads like a value; `None` for no comment and for an absent card.
     let commented = cards::from_card_lines(&["OBJECT  = 'M31' /  the target  ", "NAXIS   = 2"]);
     assert_eq!(
         commented.get_comment(keywords::OBJECT).unwrap(),
@@ -94,8 +90,7 @@ fn strict_optional_getters_distinguish_absent_and_mistyped_values() {
             if name == "BITPIX"
     );
 
-    // `require_*`: the value when present, `MissingKeyword` when absent, and the same
-    // `ValueTypeMismatch` as `get_*` when it holds another type.
+    // `require_*`: the value, `MissingKeyword` when absent, and `get_*`'s `ValueTypeMismatch`.
     assert!(h.require_logical(keywords::SIMPLE).unwrap());
     assert_eq!(h.require_integer(keywords::BITPIX).unwrap(), 16);
     assert_eq!(h.require_real(keywords::BITPIX).unwrap(), 16.0);
@@ -130,8 +125,7 @@ fn strict_optional_getters_distinguish_absent_and_mistyped_values() {
     );
 }
 
-/// A value past `i64` is refused by name, though it reads as a real. `FitsInteger`'s own
-/// tests hold the boundaries.
+/// A value past `i64` is refused by name, though it reads as a real.
 #[test]
 fn integer_getters_refuse_a_value_past_their_type_by_name() {
     let h = cards::from_card_lines(&[
@@ -146,8 +140,7 @@ fn integer_getters_refuse_a_value_past_their_type_by_name() {
     );
     assert_eq!(h.get_real("ABOVE").unwrap(), Some(-(i64::MIN as f64)));
 
-    // The `usize` forms take 7, refuse a negative value as out of range and pass the
-    // i64 refusal on; an absent card is missing, or the default.
+    // The `usize` forms take 7, refuse a negative as out of range and pass the i64 refusal on.
     let key = |name| Keyword::try_from(name).unwrap();
     assert_eq!(h.require_usize(key("SEVEN")).unwrap(), 7);
     assert_eq!(h.optional_usize(key("SEVEN"), 3).unwrap(), 7);
@@ -177,8 +170,8 @@ fn integer_getters_refuse_a_value_past_their_type_by_name() {
     }
 }
 
-/// `append_filtered_from` appends the records `keep` keeps and every one named by no
-/// keyword, in order, and the lookup finds the first record of each name after it.
+/// `append_filtered_from` appends the records `keep` keeps and every one named by no keyword,
+/// in order.
 #[test]
 fn appending_a_filtered_header_keeps_order_and_lookup() {
     let source = cards::from_card_lines(&[
@@ -197,8 +190,7 @@ fn appending_a_filtered_header_keeps_order_and_lookup() {
     assert_eq!(header.get_text(keywords::OBJECT).unwrap(), Some("M31"));
 }
 
-/// `rename_keywords` renames every valued record of a name in place, its value and
-/// comment kept, and the lookup follows the new name.
+/// `rename_keywords` renames every valued record of a name in place, keeping value and comment.
 #[cfg(feature = "compression")]
 #[test]
 fn renamed_keywords_keep_their_place_value_and_comment() {
@@ -226,7 +218,6 @@ fn iter_yields_every_record_in_order_with_duplicates() {
     let h = sample();
     let entries: Vec<_> = h.iter().collect();
 
-    // Every stored card; END is implicit and not stored.
     assert_eq!(entries.len(), 8);
     let keywords = names(&h);
     assert_eq!(
@@ -236,8 +227,8 @@ fn iter_yields_every_record_in_order_with_duplicates() {
         ]
     );
 
-    // A valued card carries its keyword and Value; the commentary card its name and
-    // text. Commentary text starts at column 9, so the leading space is significant.
+    // A valued card carries its keyword and value; commentary text starts at column 9, so the
+    // leading space is significant.
     assert_eq!(
         entries[0],
         RecordView::Valued {
@@ -259,8 +250,7 @@ fn iter_yields_every_record_in_order_with_duplicates() {
     assert_eq!(valued_text(entries[7]), Some("shadowed"));
     assert_eq!(h.get_text(keywords::OBJECT).unwrap(), Some("Cygnus X-1"));
 
-    // The collection view: an exact length, iteration by reference, and positions that
-    // count commentary records too.
+    // The collection view: exact length, iteration by reference, positions counting commentary.
     assert_eq!(h.len(), 8);
     assert!(!h.is_empty());
     assert!(Header::new().is_empty());
@@ -323,8 +313,8 @@ fn trailing_ampersand_without_a_continue_is_a_literal() {
     assert_eq!(h.get_text("NOTE").unwrap(), Some("ends with amp &"));
 }
 
-/// A `CONTINUE` record no value card awaits is the commentary its bytes 9–80 spell, kept
-/// as they are: a record already 80 bytes long renders back to its 80 bytes.
+/// A `CONTINUE` record no value card awaits is the commentary its bytes 9–80 spell, and
+/// renders back to its 80 bytes.
 #[test]
 fn orphan_continue_is_demoted_to_commentary() {
     let full = format!("CONTINUE  'abc'/{}", "x".repeat(64));
@@ -366,7 +356,7 @@ fn builder_sets_replaces_and_indexes_keywords() {
     assert_eq!(h.get_text(keywords::OBJECT).unwrap(), Some("NGC4151"));
     assert_eq!(h.records.len(), 3);
 
-    // Re-setting a keyword replaces in place — no duplicate card, index stable.
+    // Re-setting a keyword replaces in place: no duplicate card, index stable.
     h.set_internal(keywords::BITPIX, -32);
     assert_eq!(h.get_integer(keywords::BITPIX).unwrap(), Some(-32));
     assert_eq!(h.records.len(), 3);
@@ -448,8 +438,7 @@ fn ordered_header_edits_preserve_duplicates_and_rebuild_lookup() {
     assert_eq!(header.remove_all(keywords::OBJECT).unwrap(), 1);
     assert_eq!(header.get(keywords::OBJECT).unwrap(), None);
 
-    // `set_optional`: `Some` sets as `set` does; `None` removes every record with the
-    // keyword, duplicates included, so the header holds the value or nothing.
+    // `set_optional`: `Some` sets as `set` does; `None` removes every record with the keyword.
     header
         .set_optional(keywords::OBJECT, Some("third"))
         .unwrap();
@@ -485,8 +474,8 @@ fn ordered_header_edits_preserve_duplicates_and_rebuild_lookup() {
             len: 4
         })
     );
-    // A commentary name of any printable text names its records, and a parse strips
-    // the trailing blanks a push strips.
+    // A commentary name of any printable text names its records; a parse strips trailing
+    // blanks as a push does.
     let free = CommentaryName::try_from("ab cd").unwrap();
     header.push_commentary("ab cd", "free text  ").unwrap();
     assert_eq!(header.commentary(free).collect::<Vec<_>>(), ["free text"]);
@@ -537,8 +526,7 @@ fn commentary_name_takes_no_value_nor_comment() {
     assert!(header.records.is_empty());
 }
 
-/// A commentary record that would read back as an `END`, valued, `HIERARCH` or
-/// `CONTINUE` record is refused.
+/// A commentary record that would read back as another record kind is refused.
 #[test]
 fn commentary_that_would_read_back_as_another_record_is_refused() {
     let mut header = Header::new();
@@ -598,8 +586,8 @@ fn set_refuses_values_a_card_cannot_hold() {
     assert!(header.records.is_empty());
 }
 
-/// A comment of 47 characters fills the card of `VALUE = 1`, and one of 48 is refused, as
-/// are a non-ASCII comment and a comment on an absent keyword.
+/// A comment of 47 characters fills the card of `VALUE = 1`, and one of 48 is refused, as are
+/// a non-ASCII comment and a comment on an absent keyword.
 #[test]
 fn set_comment_refuses_what_its_card_cannot_hold() {
     let mut header = Header::new();
@@ -625,8 +613,7 @@ fn set_comment_refuses_what_its_card_cannot_hold() {
     assert_eq!(header.records, before.records);
 }
 
-/// A commentary text of 72 characters fills its card, and one of 73 is refused, as is a
-/// non-ASCII text.
+/// A commentary text of 72 characters fills its card, and one of 73 is refused, as is non-ASCII.
 #[test]
 fn push_commentary_refuses_what_its_card_cannot_hold() {
     let mut header = Header::new();
@@ -680,8 +667,7 @@ fn naxis_beyond_999_is_refused() {
     assert_eq!(h.naxis().unwrap(), 999);
 }
 
-/// The blank records before `END` are space, not content; a blank record among the
-/// others stays.
+/// The blank records before `END` are space, not content; a blank record among others stays.
 #[test]
 fn trailing_blank_records_are_space() {
     let header = cards::from_card_lines(&[
@@ -702,10 +688,8 @@ fn trailing_blank_records_are_space() {
     );
 }
 
-/// HIERARCH records are found by name without regard to case, through every keyed
-/// method a keyword takes, and set in place or appended; a long string continues on
-/// `CONTINUE` records and reads back whole, and the records keep their order with the
-/// others.
+/// HIERARCH records are found by name without regard to case through every keyed method, and
+/// set in place or appended; a long string continues on `CONTINUE` records and reads back whole.
 #[test]
 fn hierarch_records_are_found_and_set_by_name() {
     let mut header = cards::from_card_lines(&[
@@ -779,9 +763,8 @@ fn hierarch_records_are_found_and_set_by_name() {
     );
 }
 
-/// A HIERARCH record whose value does not parse keeps its name: its lookup fails as a
-/// keyword's does, `set` replaces it in its place, and `remove` removes it. Its comment
-/// reads with `get_comment` and changes with `set_comment`.
+/// A HIERARCH record whose value does not parse keeps its name: lookup fails as a keyword's
+/// does, `set` replaces it and `remove` removes it. Its comment reads and changes as usual.
 #[test]
 fn malformed_hierarch_record_keeps_its_name() {
     let mut h = cards::from_card_lines(&[
@@ -828,7 +811,7 @@ fn malformed_hierarch_record_keeps_its_name() {
 }
 
 /// Each edit keeps both indexes on the first record of each name: after a seeded run of
-/// inserts and removals of duplicates, every lookup agrees with a scan of the records.
+/// inserts and removals, every lookup agrees with a scan of the records.
 #[test]
 fn edits_keep_the_indexes_on_the_first_record_of_each_name() {
     let keywords = ["A", "B", "C"];
@@ -879,8 +862,7 @@ fn edits_keep_the_indexes_on_the_first_record_of_each_name() {
     }
 }
 
-/// `insert_record` puts back what `remove_at` took: a header rebuilt from its own
-/// records, one at a time, equals it.
+/// `insert_record` puts back what `remove_at` took.
 #[test]
 fn insert_record_is_the_inverse_of_remove_at() {
     let original = sample();
@@ -909,10 +891,10 @@ fn insert_record_is_the_inverse_of_remove_at() {
     );
 }
 
-/// A signed render sets `CHECKSUM` and `DATASUM` in their place, keeping their comments,
-/// or after the records, and leaves the header as it is; the HDU it heads, with no data,
-/// sums to negative zero (Appendix J). Blank records fill the blocks asked, and a header
-/// that needs more is refused.
+/// A signed render sets `CHECKSUM` and `DATASUM` in their place, keeping their comments, or
+/// after the records, and leaves the header as it is; the HDU it heads, with no data, sums to
+/// negative zero (Appendix J). Blank records fill the blocks asked, and a header that needs
+/// more is refused.
 #[test]
 fn signed_render_sets_the_checksums_in_place() {
     let h = cards::from_card_lines(&[
@@ -982,8 +964,7 @@ fn header_round_trips_through_render_and_parse() {
     );
 }
 
-/// A render refuses a record whose value does not parse, and writes the header once `set`
-/// replaces the value.
+/// A render refuses a record whose value does not parse, and writes once `set` replaces it.
 #[test]
 fn render_refuses_a_malformed_record_until_set_replaces_it() {
     let mut header = cards::from_card_lines(&["EXPTIME =                   30", "GAIN    = 1.2.3"]);

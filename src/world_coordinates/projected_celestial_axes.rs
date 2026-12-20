@@ -15,8 +15,7 @@ pub(super) struct CelestialAxisPair {
     pub(super) latitude: usize,
 }
 
-/// A celestial axis pair whose shared `CTYPE` algorithm is a projection this crate
-/// evaluates — the form the transform pipeline needs.
+/// A celestial axis pair whose shared `CTYPE` algorithm is a projection this crate evaluates.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ProjectedCelestialAxes {
     pub(super) longitude: usize,
@@ -27,10 +26,10 @@ pub(super) struct ProjectedCelestialAxes {
 }
 
 impl CelestialAxisPair {
-    /// The first longitude axis of `ctype` that has a latitude axis of its own system,
-    /// paired with the first such latitude axis — or `None`. A celestial axis left over
-    /// is a coordinate the WCS cannot evaluate. A celestial name with no algorithm code is
-    /// a linear axis, so it takes no part.
+    /// The first longitude axis of `ctype` that has a latitude axis of its own system, paired
+    /// with the first such latitude axis, or `None`. A celestial axis left over is a
+    /// coordinate the WCS cannot evaluate; a celestial name with no algorithm code is linear
+    /// and takes no part.
     pub(super) fn find(ctype: &[Ctype<'_>]) -> Option<Self> {
         let systems: Vec<_> = ctype
             .iter()
@@ -62,9 +61,8 @@ impl CelestialAxisPair {
 }
 
 impl ProjectedCelestialAxes {
-    /// Locate the celestial longitude/latitude axis pair and their shared projection,
-    /// or `None` if the header has no complete supported pair. Errors if the two axes
-    /// declare different projection codes.
+    /// Locate the celestial axis pair and its shared projection, or `None` if the header has
+    /// no complete supported pair. Errors if the two axes declare different projection codes.
     pub(super) fn find(ctype: &[Ctype<'_>]) -> Result<Option<Self>> {
         let Some(pair) = CelestialAxisPair::find(ctype) else {
             return Ok(None);

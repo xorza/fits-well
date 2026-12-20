@@ -13,16 +13,15 @@ use crate::world_coordinates::spectral_frame::SpectralFrame;
 use crate::world_coordinates::spectral_frame::SpectralReferenceFrame;
 use std::assert_matches;
 
-/// A one-axis velocity header of type `ctype`: 1000 m/s a pixel, 0 at pixel 1.
 fn velocity_axis(ctype: &str) -> Header {
     wcs_header::axis_header(ctype, "m/s", 1.0, 0.0, 1_000.0)
 }
 
 /// The `VELO-F2V` velocity two pixels of 1000 m/s from a reference of 0 at RESTFRQ =
-/// 1420405751 Hz. The pixels give ν = ν₀ − 2000·ν₀/c = 1420396275.072817 Hz in f64,
-/// whose exact velocity c(ν₀² − ν²)/(ν₀² + ν²) is 2000.0066712779978 m/s; the difference
-/// of squares lost 1.2e-8 m/s of it. (ν₀ − ν)(ν₀ + ν) keeps it to the four roundings
-/// after the exact ν₀ − ν: two ulps of 2.3e-13 m/s.
+/// 1420405751 Hz. The pixels give ν = ν₀ − 2000·ν₀/c = 1420396275.072817 Hz in f64, whose exact
+/// velocity c(ν₀² − ν²)/(ν₀² + ν²) is 2000.0066712779978 m/s; the difference of squares lost
+/// 1.2e-8 m/s of it. (ν₀ − ν)(ν₀ + ν) keeps it to the four roundings after the exact ν₀ − ν:
+/// two ulps of 2.3e-13 m/s.
 fn assert_f2v_at_two_pixels(velocity: f64) {
     tolerance::assert_within(
         velocity,
@@ -48,8 +47,8 @@ fn velocity_of_a_frequency_or_wavelength_needs_a_rest_value() {
     );
 }
 
-/// A radio velocity from an apparent radial velocity needs no rest value: the ratio of
-/// frequencies is the ratio of velocities.
+/// A radio velocity from an apparent radial velocity needs no rest value: the frequency ratio
+/// is the velocity ratio.
 #[test]
 fn radio_velocity_of_a_velocity_needs_no_rest_value() {
     let no_rest = Wcs::from_header(&velocity_axis("VRAD-V2F"), None).unwrap();
@@ -108,7 +107,6 @@ fn rest_frequency_or_wavelength_gives_one_velocity() {
     );
 }
 
-/// A velocity of c is a frequency of 0, which F2V cannot invert.
 #[test]
 fn velocity_of_light_has_no_pixel() {
     let mut header = velocity_axis("VELO-F2V");
@@ -145,8 +143,7 @@ fn zero_rest_frequency_is_refused() {
     );
 }
 
-/// The pixel-list and array-column forms read their frames and rest values, each column
-/// its own.
+/// The pixel-list and array-column forms read their frames and rest values, each column its own.
 #[test]
 fn table_forms_read_their_frames_and_rest_values() {
     let pixel_list = cards::header_of(&[
@@ -218,7 +215,6 @@ fn table_forms_read_their_frames_and_rest_values() {
     );
 }
 
-/// A header whose two descriptions name different frames.
 fn alternate_frames() -> Header {
     let mut alternate = Header::new();
     alternate

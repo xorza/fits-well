@@ -47,17 +47,8 @@ pub(crate) fn atomic(c: &mut Criterion) {
     group.finish();
 }
 
-/// `integration/open/<source>/plain/{i16,mosaic}`,
-/// `integration/read_image/<source>/<storage>/<input>`,
-/// `integration/read_section/<source>/<storage>/<input>`,
-/// `integration/read_physical/<source>/<storage>/<input>`,
-/// `integration/verify_checksum/<source>/plain/<input>`,
-/// `integration/read_table/<source>/<storage>/catalog`,
-/// `integration/read_table_rows/<source>/<storage>/catalog`,
-/// `integration/read_table_columns/<source>/<storage>/{catalog,spectra}`,
-/// `integration/read_table_cells/<source>/<storage>/{catalog,spectra}` and
-/// `integration/read_ascii_table/<source>/plain/catalog`, from opening the file to the last
-/// sample, on every storage each input takes.
+/// The `integration/` cases below, each from opening the file to the last sample, on every
+/// storage its input takes.
 pub(crate) fn integration(c: &mut Criterion) {
     let mut files = SceneFiles::new("read");
     open(c, &mut files);

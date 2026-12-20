@@ -13,10 +13,9 @@ use crate::world_coordinates::table_wcs::table_axis_keyword::TableAxisKeyword;
 use crate::world_coordinates::table_wcs::table_matrix_keyword::TableMatrixKeyword;
 use crate::world_coordinates::table_wcs::table_pole_keyword::TablePoleKeyword;
 
-/// Builds the Table-22 keyword names for one (optionally alternate) WCS description.
-/// Every family has a pixel-list and a vector-cell spelling, and several have a
-/// second, shorter spelling used when an alternate suffix takes the last character —
-/// so the names are built here rather than at each read site.
+/// Builds the Table-22 keyword names for one (optionally alternate) WCS description. Every
+/// family has a pixel-list and a vector-cell spelling, and several a shorter one for when an
+/// alternate suffix takes the last character, so names are built here, not at each read site.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TableWcsResolver {
     alt: Alternate,
@@ -191,8 +190,8 @@ impl TableWcsResolver {
         header_read::integer(header, self.column_key("WCAX", column))
     }
 
-    /// Whether any Table-22 vector keyword names array axis `axis` of `column` — the
-    /// exact test the rank inference falls back on.
+    /// Whether any Table-22 vector keyword names array axis `axis` of `column`: the exact test
+    /// the rank inference falls back on.
     pub(super) fn vector_axis_present(self, header: &Header, column: usize, axis: usize) -> bool {
         if TableAxisKeyword::ALL.into_iter().any(|keyword| {
             self.vector_axis_key(keyword, axis, column)
@@ -222,8 +221,7 @@ impl TableWcsResolver {
         })
     }
 
-    /// The spectral frame declared for `column`, read through the Table-22
-    /// column-indexed roots and resolved by the image-header path.
+    /// The spectral frame declared for `column`, through the column-indexed roots.
     pub(super) fn spectral_frame(self, header: &Header, column: usize) -> Result<SpectralFrame> {
         let mut translated = Header::new();
         for (table_root, image_root) in [("RFRQ", keywords::RESTFRQ), ("RWAV", keywords::RESTWAV)] {
@@ -239,9 +237,8 @@ impl TableWcsResolver {
         SpectralFrame::from_header(&translated, Alternate::PRIMARY)
     }
 
-    /// Copy the `RADEna`/`EQUIna` celestial-frame keywords of every column in
-    /// `columns` into `destination` under their image spellings, rejecting columns
-    /// that disagree.
+    /// Copy the `RADEna`/`EQUIna` frame keywords of every column in `columns` into
+    /// `destination` under their image spellings, rejecting columns that disagree.
     pub(super) fn copy_celestial_frame(
         self,
         source: &Header,

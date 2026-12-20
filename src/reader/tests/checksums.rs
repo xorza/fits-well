@@ -2,12 +2,11 @@
 
 use crate::reader::tests::*;
 
-/// A data checksum fed by a decode reading a BITPIX=16 image front to back, in sections whose
-/// runs split words, gives the report `verify_checksum` gives — valid, then invalid once a stored
-/// byte changes — and the decode with its finish fetch the data unit once, block fill included,
-/// where the decode and a separate verification fetch it twice. Sections read out of order feed
-/// only what continues the sum, and the finish reads the rest. The owned and the borrowed section
-/// reads feed the sum alike.
+/// A checksum fed by a decode reading a BITPIX=16 image front to back, in sections whose runs
+/// split words, gives `verify_checksum`'s report (valid, then invalid once a stored byte changes),
+/// and the decode with its finish fetches the unit once, block fill included, where a separate
+/// verification fetches it twice. Sections read out of order feed only what continues the sum.
+/// The owned and the borrowed section reads feed the sum alike.
 #[test]
 fn data_checksum_summed_during_the_decode_reads_the_unit_once() {
     let image = Image::new(
@@ -82,12 +81,11 @@ fn data_checksum_summed_during_the_decode_reads_the_unit_once() {
     assert_eq!(reader.verify_checksum(0).unwrap(), report);
 }
 
-/// A compressed image's checksum sums its tile index when the sum begins, and then each
-/// tile's heap cells as a section fetches them: sections that take the tile rows in order,
-/// tiles 3 rows high, leave the finish only the block fill, so the unit is read once, and
-/// a section that cuts a tile row fetches that row's cells again but sums them once. A
-/// whole read fetches the heap after the index. Each gives `verify_checksum`'s report:
-/// valid, and the image the reads read.
+/// A compressed image's checksum sums its tile index when the sum begins, then each tile's heap
+/// cells as a section fetches them. Sections taking the tile rows in order (tiles 3 rows high)
+/// leave the finish only the block fill, so the unit is read once; a section that cuts a tile
+/// row fetches its cells again but sums them once. A whole read fetches the heap after the index.
+/// Each gives `verify_checksum`'s report: valid, and the image the reads read.
 #[cfg(feature = "compression")]
 #[test]
 fn compressed_image_summed_through_its_reads_reads_its_unit_once() {

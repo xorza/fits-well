@@ -12,7 +12,6 @@ pub(super) enum TablePoleKeyword {
 impl TablePoleKeyword {
     pub(super) const BOTH: [Self; 2] = [Self::Longitude, Self::Latitude];
 
-    /// The Table-22 column-indexed root.
     pub(super) const fn table_root(self) -> &'static str {
         match self {
             Self::Longitude => "LONP",
@@ -20,7 +19,6 @@ impl TablePoleKeyword {
         }
     }
 
-    /// The image-header root this translates to.
     pub(super) const fn image_root(self) -> Keyword {
         match self {
             Self::Longitude => keywords::LONPOLE,

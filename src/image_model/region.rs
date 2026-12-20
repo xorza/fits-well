@@ -4,8 +4,7 @@ use std::ops::{Range, RangeFull};
 
 use crate::fits_error::{FitsError, Result};
 
-/// The part of an image a read covers: all of it, or one zero-based, half-open range
-/// per axis, fastest axis first.
+/// The part of an image a read covers: all of it, or a zero-based, half-open range per axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Region<'a> {
     All,

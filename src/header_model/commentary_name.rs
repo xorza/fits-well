@@ -6,11 +6,10 @@ use std::str::FromStr;
 use crate::fits_error::{FitsError, Result};
 use crate::inline_name::{InlineName, NameRule};
 
-/// The name of a record with no value indicator: bytes 1–8 of the record with their
-/// trailing blanks dropped. The standard lets such a record start with any 8 bytes of
-/// printable ASCII (§4.1.2.1), which no [`Keyword`](crate::header::Keyword) holds, so
-/// the name is its own type; the blank name is `""`. It is held inline, so it is `Copy`
-/// and makes no allocation.
+/// The name of a record with no value indicator: bytes 1–8 with trailing blanks dropped. The
+/// standard lets such a record start with any 8 bytes of printable ASCII (§4.1.2.1), which no
+/// [`Keyword`](crate::header::Keyword) holds, so the name is its own type; the blank name is
+/// `""`. Held inline, so `Copy` and allocation-free.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CommentaryName {
     name: InlineName,
@@ -22,10 +21,6 @@ impl CommentaryName {
     pub const BLANK: Self = Self::new("");
     pub const CONTINUE: Self = Self::new("CONTINUE");
 
-    /// The name `name`.
-    ///
-    /// # Panics
-    /// When `name` is no commentary name; in a `const`, the build fails instead.
     const fn new(name: &str) -> Self {
         match Self::checked(name) {
             Some(name) => name,
@@ -33,7 +28,6 @@ impl CommentaryName {
         }
     }
 
-    /// `name` when it is at most 8 bytes of printable ASCII with no trailing blank.
     const fn checked(name: &str) -> Option<Self> {
         match InlineName::checked(name, NameRule::Commentary) {
             Some(name) => Some(Self { name }),

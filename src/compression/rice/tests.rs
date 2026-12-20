@@ -4,9 +4,8 @@ use crate::fits_error::{CompressedDataDefect, FitsError, Result};
 use crate::internals::rng::SplitMix;
 use std::assert_matches;
 
-/// The word-wide writer emits exactly the stream of a writer that sets one bit
-/// at a time, over field widths from 0 to 64, zero runs past a word, and a
-/// stream that ends mid-byte.
+/// The word-wide writer emits exactly the stream of a bit-at-a-time writer, over field widths
+/// 0 to 64, zero runs past a word, and a stream that ends mid-byte.
 #[test]
 fn bit_output_matches_a_bit_at_a_time_writer() {
     let mut draws = SplitMix::new(1);
@@ -57,20 +56,19 @@ fn bit_reader_reads_msb_first() {
 
 #[test]
 fn read_zeros_counts_runs_across_bytes_and_leftover_bits() {
-    // MSB-first. 0x00 0x80 = 0000_0000 1000_0000: an 8-bit zero run spanning the
-    // first byte, terminated by the leading 1 of the second (exercises the
-    // cross-byte refill mid-run). Consumes 9 bits, leaving 7 unterminated zeros.
+    // 0x00 0x80 = 0000_0000 1000_0000: an 8-bit zero run across the first byte, ended by the
+    // second's leading 1 (a cross-byte refill mid-run). Consumes 9 bits, leaving 7 zeros.
     let mut br = BitReader::new(&[0x00, 0x80]);
     assert_eq!(br.read_zeros().unwrap(), 8);
     assert_matches!(br.read_zeros(), Err(FitsError::UnexpectedEof));
 
-    // 0x01 = 0000_0001: 7 zeros then a 1, entirely within one byte.
+    // 0x01 = 0000_0001: 7 zeros then a 1 within one byte.
     let mut br = BitReader::new(&[0x01]);
     assert_eq!(br.read_zeros().unwrap(), 7);
 
-    // Leftover bits before a run: read(4) leaves 4 valid bits, then read_zeros
-    // works from them. 0x08 = 0000_1000 → high nibble 0, then the '1' is next
-    // (run 0); 0x40 = 0100_0000 → 3 trailing zeros of byte0 + 1 zero → run 4.
+    // Leftover bits before a run: read(4) leaves 4 valid bits that read_zeros works from.
+    // 0x08 = 0000_1000: high nibble 0, then the 1 is next (run 0); 0x40 = 0100_0000: 3
+    // trailing zeros of byte0 + 1 zero → run 4.
     let mut br = BitReader::new(&[0x08, 0x40]);
     assert_eq!(br.read(4).unwrap(), 0);
     assert_eq!(br.read_zeros().unwrap(), 0);
@@ -131,10 +129,8 @@ fn odd_final_block_uses_the_canonical_integer_statistic() {
 
 #[test]
 fn truncated_stream_is_refused() {
-    // A stream that enters a Rice zero-run (fs = 0) but ends before the
-    // terminating 1-bit. byte0 is the literal first pixel; byte1 = 0b001_00000
-    // gives the 3-bit fs field `001` (→ fs = 0), after which only zero bits
-    // remain. The unary code has no terminating 1 and must report EOF.
+    // A zero-run (fs = 0) that ends before its terminating 1. byte0 is the literal first
+    // pixel; byte1 = 0b001_00000 gives the 3-bit fs field `001` (fs = 0), then only zero bits.
     let mut out = Vec::new();
     assert_matches!(
         rice::Codec {
@@ -194,8 +190,6 @@ impl<'a> ReferenceReader<'a> {
         Ok(value)
     }
 
-    /// Top up the accumulator to `needed` bits, loading a whole word in the common
-    /// aligned case.
     #[inline]
     fn fill(&mut self, needed: u32) -> Result<()> {
         if self.nbits == 0 && self.pos + 8 <= self.bytes.len() {
@@ -218,28 +212,22 @@ impl<'a> ReferenceReader<'a> {
         Ok(())
     }
 
-    /// Count and consume leading zero bits up to (and including) the next 1.
-    ///
-    /// Scans the zero run a whole word at a time via `leading_zeros` rather than one
-    /// `read(1)` per bit — the unary quotient decode is the hot path of Rice decode.
+    /// Counts and consumes leading zero bits through the next 1, a word at a time.
     fn read_zeros(&mut self) -> Result<u64> {
         let mut z = 0u64;
         loop {
             if self.nbits == 0 {
                 self.fill(1)?;
             }
-            // Left-align the valid low `nbits` bits so the next-to-read bit is the
-            // MSB, then count zeros up to the first 1 (capped at the valid bits, since
-            // the shifted-in low bits read as zero).
+            // Left-align the valid bits, then count zeros up to the first 1, capped at the
+            // valid bits since the shifted-in low bits read as zero.
             let run = (self.acc << (64 - self.nbits))
                 .leading_zeros()
                 .min(self.nbits);
             if run < self.nbits {
-                // Terminating 1 found within the valid bits: consume the zeros + the 1.
                 self.nbits -= run + 1;
                 return Ok(z + u64::from(run));
             }
-            // All valid bits were zero: consume them and refill on the next pass.
             z += u64::from(self.nbits);
             self.nbits = 0;
         }
@@ -269,16 +257,14 @@ fn reference_decode(
         (1u64 << nbits_pp) - 1
     };
 
-    // `BITPIX = 8` is the one unsigned width (§4.4.1.2), as cfitsio's byte decoder
-    // (`fits_rdecomp_byte`) returns it; the wider ones are two's complement.
+    // `BITPIX = 8` is the one unsigned width (§4.4.1.2), as in `fits_rdecomp_byte`.
     let signed = bytepix != IntBitpix::U8;
     let mut br = ReferenceReader::new(bytes);
     let mut lastpix = br.read(nbits_pp)?; // literal first pixel (big-endian)
     out.reserve_exact(count);
     let mut i = 0;
     while i < count {
-        // The block's code is its split + 1, so 0 marks an all-zero block; a field
-        // of `fsbits` bits keeps the split below 64.
+        // The block's code is its split + 1, so 0 marks an all-zero block.
         let split = br.read(fsbits)?.checked_sub(1);
         let imax = (i + blocksize).min(count);
         for _ in i..imax {
@@ -287,7 +273,6 @@ fn reference_decode(
                 Some(fs) if fs == u64::from(fsmax) => br.read(nbits_pp)?, // uncompressed block
                 Some(fs) => (br.read_zeros()? << fs) | br.read(fs as u32)?,
             };
-            // Undo the zigzag mapping, then the differencing (modular at pixel width).
             let d = if diff & 1 == 1 {
                 !(diff >> 1)
             } else {
@@ -307,7 +292,7 @@ fn reference_decode(
 
 /// The decode gives the reference decode's samples, or its failure, for random streams of
 /// every width and length: valid ones from the encoder, and the same cut short or with a
-/// flipped byte, which take every early end and malformed block.
+/// flipped byte.
 #[test]
 fn decode_matches_the_reference_decode() {
     let mut rng = SplitMix::new(0x5eed_41ce);
@@ -372,7 +357,7 @@ fn decode_matches_the_reference_decode() {
 #[derive(Debug)]
 struct ReferenceOutput<'a> {
     out: &'a mut Vec<u8>,
-    /// Pending bits, right-aligned: the low `pending` bits of `word`.
+    /// The low `pending` bits are the pending bits.
     word: u64,
     /// Fewer than 8 between calls, so a call may add up to 56 bits.
     pending: u32,
@@ -390,7 +375,6 @@ impl<'a> ReferenceOutput<'a> {
         }
     }
 
-    /// Append the low `n` bits of `bits` (`n ≤ 64`), most significant first.
     fn output_nbits(&mut self, bits: u64, n: u32) {
         if n > Self::CHUNK {
             self.push(bits >> Self::CHUNK, n - Self::CHUNK);
@@ -421,15 +405,12 @@ impl<'a> ReferenceOutput<'a> {
         }
     }
 
-    /// Output one Rice-coded value: `top = v >> fs` zero bits, a 1, then the low
-    /// `fs` bits of `v`.
     fn output_rice_value(&mut self, v: u64, fs: u32, fsmask: u64) {
         self.output_zeros(v >> fs);
         self.push(1, 1);
         self.output_nbits(v & fsmask, fs);
     }
 
-    /// Flush the last partial byte, its unused low bits zero.
     fn finish(self) {
         if self.pending > 0 {
             self.out.push((self.word << (8 - self.pending)) as u8);
@@ -454,8 +435,6 @@ fn reference_encode(codec: rice::Codec, values: &[i64]) -> Vec<u8> {
         (1u64 << nbits) - 1
     };
     let mut bo = ReferenceOutput::new(out);
-    // Rice output is at most a few bytes per pixel; reserve a pixel's worth up front
-    // so the bitstream rarely reallocates mid-tile.
     bo.out.reserve(values.len());
     let first = values.first().copied().unwrap_or(0).cast_unsigned() & mask;
     bo.output_nbits(first, nbits);
@@ -469,7 +448,6 @@ fn reference_encode(codec: rice::Codec, values: &[i64]) -> Vec<u8> {
         let mut pixelsum = 0u128;
         for j in 0..thisblock {
             let next = values[i + j].cast_unsigned() & mask;
-            // signed difference reduced to the pixel width, then zigzag-mapped
             let raw = next.wrapping_sub(lastpix) & mask;
             let s = rice::sign_extend(raw, nbits);
             let d = if s >= 0 {

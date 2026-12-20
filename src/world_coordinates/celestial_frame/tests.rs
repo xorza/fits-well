@@ -9,7 +9,6 @@ use crate::world_coordinates::celestial_frame::CelestialFrame;
 use crate::world_coordinates::celestial_frame::CelestialReferenceFrame;
 use std::assert_matches;
 
-/// A TAN image header with the given `EQUINOX` and `RADESYS`.
 fn image(equinox: Option<f64>, radesys: Option<&str>) -> Header {
     let mut header = WcsHeader::celestial("TAN", [1.0, 1.0], [0.0, 0.0], [1.0, 1.0]).image_header();
     if let Some(equinox) = equinox {
@@ -21,7 +20,6 @@ fn image(equinox: Option<f64>, radesys: Option<&str>) -> Header {
     header
 }
 
-/// The frame of the image description `alt` of `header`.
 fn frame(header: &Header, alt: Option<char>) -> Option<CelestialFrame> {
     Wcs::from_header(header, alt)
         .unwrap()
@@ -40,8 +38,8 @@ const fn celestial(
     }
 }
 
-/// With neither keyword the frame is ICRS. §8.1: without `RADESYS`, an equinox before
-/// 1984.0 is FK4, and from it on FK5. A `RADESYS` names the frame whatever the equinox.
+/// Without `RADESYS`, §8.1: an equinox before 1984.0 is FK4, from it on FK5, and ICRS with
+/// neither keyword. A `RADESYS` names the frame whatever the equinox.
 #[test]
 fn frame_defaults_from_its_equinox() {
     assert_eq!(
@@ -65,8 +63,8 @@ fn frame_defaults_from_its_equinox() {
     );
 }
 
-/// §8.3: `EPOCH` is the deprecated `EQUINOX`, read in its absence, on the primary
-/// description alone: `EPOCH = 1950` is FK4 of 1950, and `EQUINOX` wins over it.
+/// §8.3: `EPOCH` is the deprecated `EQUINOX`, read in its absence on the primary description
+/// alone: `EPOCH = 1950` is FK4 of 1950, and `EQUINOX` wins over it.
 #[test]
 fn epoch_is_the_deprecated_equinox_of_the_primary_description() {
     let mut epoch = image(None, None);

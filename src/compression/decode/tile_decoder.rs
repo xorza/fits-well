@@ -29,30 +29,25 @@ use std::mem;
 /// What a decoded value outside the image's `BITPIX` range means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Overshoot {
-    /// A lossy codec's reconstruction may overshoot the range its original values lay
-    /// in, so the value clamps to the range, as cfitsio clips it.
+    /// A lossy codec may overshoot the original range, so the value clamps, as cfitsio does.
     Clamp,
-    /// A lossless stream an encoder wrote never leaves the range, so the value is
-    /// corrupt data (cfitsio `NUM_OVERFLOW`).
+    /// A lossless stream never leaves the range, so the value is corrupt data (cfitsio
+    /// `NUM_OVERFLOW`).
     Refuse,
 }
 
-/// The decode parameters constant across all of a tiled image's tiles: the codec with its
-/// knobs, the integer plane the tiles are stored in and, for a float image, its float
-/// `ZBITPIX`.
+/// The decode parameters shared by all of a tiled image's tiles.
 #[derive(Debug)]
 pub(super) struct TileDecoder {
-    /// The `ZCMPTYPE` codec with its `ZNAMEi`/`ZVALi` parameters.
     codec: TileCodec,
     int_bitpix: IntBitpix,
     /// `Some` exactly for a float image.
     float_bitpix: Option<FloatBitpix>,
 }
 
-/// `codec` with its knobs from `ZNAMEi`/`ZVALi`, read in one pass: the Rice block size
-/// and pixel width, and the HCOMPRESS `SMOOTH` flag, the Table 37 defaults until a
-/// keyword sets one. A codec reads only its own knobs, so a value another codec would
-/// refuse does not fail the image.
+/// `codec` with its knobs from `ZNAMEi`/`ZVALi` (Rice block size and pixel width, HCOMPRESS
+/// `SMOOTH`), at Table 37's defaults until a keyword sets one. A codec reads only its own
+/// knobs, so a value another codec would refuse does not fail the image.
 fn read_parameters(header: &Header, mut codec: TileCodec) -> Result<TileCodec> {
     {
         for record in header {
@@ -111,9 +106,8 @@ impl TileDecoder {
             }),
             codec => codec,
         };
-        // A float image's tiles arrive quantized, so they decode in whichever integer
-        // width the codec stored them at — RICE_1 says so in `BYTEPIX`, the rest use
-        // 32-bit — and only then dequantize to `ZBITPIX`.
+        // A float image's tiles are quantized: decode them at the codec's integer width
+        // (`BYTEPIX` for RICE_1, else 32-bit), then dequantize to `ZBITPIX`.
         let (int_bitpix, float_bitpix) = match (Plane::of(image.bitpix), codec) {
             (Plane::Int(bitpix), _) => (bitpix, None),
             (Plane::Float(bitpix), TileCodec::Rice(rice::Codec { bytepix, .. })) => {
@@ -128,9 +122,9 @@ impl TileDecoder {
         })
     }
 
-    /// What decoding a whole tile of `shape` fills of a set's codec buffers, whichever
-    /// cell of `sources` it is read from; the floats of a `lossless` float image come
-    /// back as bytes, every other image's tiles as integers.
+    /// The codec buffers decoding a whole tile of `shape` fills, whichever cell of `sources`
+    /// it is read from; a `lossless` float image's floats come back as bytes, every other
+    /// image's tiles as integers.
     pub(super) fn capacities(
         &self,
         shape: &[usize],
@@ -163,13 +157,11 @@ impl TileDecoder {
         Ok(capacities)
     }
 
-    /// The codec of the tiles' `COMPRESSED_DATA` cells.
     pub(super) const fn codec(&self) -> TileCodec {
         self.codec
     }
 
-    /// `tile` as the codec sees it: its integer samples' width, and no null value, which
-    /// matters only to an encode.
+    /// `tile` as the codec sees it; no null value, which only an encode needs.
     fn tile<'a>(&self, tile: &'a TileScratch) -> Tile<'a> {
         Tile {
             shape: &tile.tdims,
@@ -178,9 +170,8 @@ impl TileDecoder {
         }
     }
 
-    /// What a decoded value outside the image's range means for a tile from `source`:
-    /// a lossy `HCOMPRESS_1` cell may overshoot the range of the image's values, and
-    /// a fallback cell, stored losslessly, never does.
+    /// Only a lossy `HCOMPRESS_1` cell may overshoot the image's range; a fallback cell is
+    /// lossless.
     const fn overshoot(&self, source: TileSource<'_>) -> Overshoot {
         match (source, self.codec) {
             (TileSource::Compressed(_), TileCodec::Hcompress(_)) => Overshoot::Clamp,
@@ -188,8 +179,7 @@ impl TileDecoder {
         }
     }
 
-    /// Decode one tile of an *integer* image into `scratch`'s values, and say what a
-    /// value outside the image's range means for it.
+    /// Decodes one tile of an *integer* image into `scratch`'s values.
     pub(super) fn decode_tile_into(
         &self,
         source: TileSource<'_>,
@@ -213,10 +203,9 @@ impl TileDecoder {
         Ok(self.overshoot(source))
     }
 
-    /// Decode one tile of a *float* image into `scratch`'s values, in the image's stored
-    /// type `F`. A primary `COMPRESSED_DATA` cell holds quantized integers, dequantized
-    /// as `encoding` says, or a lossless image's gzip'd floats; the
-    /// `GZIP_COMPRESSED_DATA`/`UNCOMPRESSED_DATA` fallbacks hold the floats themselves.
+    /// Decodes one tile of a *float* image into `scratch`'s values. A `COMPRESSED_DATA` cell
+    /// holds quantized integers, dequantized as `encoding` says, or a lossless image's gzip'd
+    /// floats; the fallbacks hold the floats themselves.
     pub(super) fn decode_float_tile_into<F: FloatSample>(
         &self,
         source: TileSource<'_>,
@@ -285,9 +274,8 @@ impl TileDecoder {
         Ok(())
     }
 
-    /// Decode one tile's primary `COMPRESSED_DATA` cell into the integer values of `tile`
-    /// per `ZCMPTYPE`, and lend them from `codecs`. The cell is a byte array except for
-    /// `PLIO_1` (i16).
+    /// Decodes a `COMPRESSED_DATA` cell into `tile`'s integers, lent from `codecs`. The cell
+    /// is a byte array except for `PLIO_1` (i16).
     fn decode_cell<'s>(
         &self,
         cell: VlaCell<'_>,
@@ -299,8 +287,7 @@ impl TileDecoder {
     }
 }
 
-/// The codec of a `GZIP_COMPRESSED_DATA` fallback cell, whose level a decode does not
-/// read.
+/// The codec of a `GZIP_COMPRESSED_DATA` cell; decoding ignores the level.
 const FALLBACK_GZIP: TileCodec = TileCodec::Gzip1 {
     level: gzip::DEFAULT_GZIP_LEVEL,
 };
@@ -318,8 +305,8 @@ mod tests {
     use crate::keyword::Keyword;
     use std::assert_matches;
 
-    /// Table 37's defaults, the parameters at any `ZNAMEi` index, and a value the
-    /// codec refuses — which fails only the codec that reads it.
+    /// Table 37's defaults, parameters at any `ZNAMEi` index, and a refused value failing
+    /// only the codec that reads it.
     #[test]
     fn codec_parameters_read_each_codecs_own_values() {
         let rice = TileCodec::parse("RICE_1").unwrap();

@@ -20,17 +20,13 @@ use std::f64::consts::TAU;
 
 /// The standard frame's width: 6000 × 4000, an APS-C camera's 24 MP, as the lumos benches use.
 pub(crate) const WIDTH: usize = 6000;
-/// The standard frame's height.
 pub(crate) const HEIGHT: usize = 4000;
 
-/// The rows of [`catalog`]: the stars a deep frame's source extraction finds.
 pub(crate) const CATALOG_ROWS: usize = 100_000;
-/// The bytes of one row of [`catalog`]: an `i32`, four `f64`, four `f32` and an `i16`.
 pub(crate) const CATALOG_ROW_BYTES: usize = 4 + 4 * 8 + 4 * 4 + 2;
 
-/// The sky level, a fraction of full scale.
 const SKY: f64 = 0.1;
-/// The full scale of the light in ADU: a 16-bit camera.
+/// The full scale of the light in ADU, a 16-bit camera.
 const FULL_SCALE_ADU: f64 = 65535.0;
 /// The camera's electrons per ADU, the `EGAIN` of [`light_header`].
 const EGAIN: f64 = 0.25;
@@ -38,15 +34,13 @@ const EGAIN: f64 = 0.25;
 const READ_NOISE_E: f64 = 1.5;
 /// The stars' full width at half maximum in pixels, the catalog's typical seeing.
 const FWHM: f64 = 2.5;
-/// The pixels a star takes on average: the deep frame's star density.
 const PIXELS_PER_STAR: usize = WIDTH * HEIGHT / CATALOG_ROWS;
 /// The index of the stars' flux law, `N(> F) ∝ F^−1.5`, the Euclidean counts.
 const FLUX_INDEX: f64 = 1.5;
 /// The faintest star's peak, a fraction of full scale: a few times the sky noise.
 const FAINTEST_PEAK: f64 = 0.01;
 
-/// One star of the scene: its position in pixels, 0-based, and its flux, a fraction of full
-/// scale summed over its pixels.
+/// One star: its 0-based position in pixels and its flux, a fraction of full scale.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Star {
     pub(crate) x: f64,
@@ -54,8 +48,8 @@ pub(crate) struct Star {
     pub(crate) flux: f64,
 }
 
-/// The stars of a `width` × `height` field at `seed`: one for each [`PIXELS_PER_STAR`]
-/// pixels, uniform in position, their fluxes a power law above the faintest.
+/// The stars of a `width` × `height` field at `seed`: one per [`PIXELS_PER_STAR`] pixels,
+/// uniform in position, with power-law fluxes above the faintest.
 pub(crate) fn stars(width: usize, height: usize, seed: u64) -> Vec<Star> {
     let mut draws = SplitMix::new(seed ^ 0x5741_5253);
     let sigma = FWHM / (8.0 * 2f64.libm_ln()).sqrt();
@@ -69,8 +63,8 @@ pub(crate) fn stars(width: usize, height: usize, seed: u64) -> Vec<Star> {
         .collect()
 }
 
-/// The noise-free light of a `width` × `height` field at `seed`, a fraction of full scale a
-/// pixel: the sky and each star as a Gaussian of [`FWHM`], cut at 4σ.
+/// The noise-free light of a field at `seed`, a fraction of full scale per pixel: the sky and
+/// each star as a Gaussian of [`FWHM`], cut at 4σ.
 fn signal(width: usize, height: usize, seed: u64) -> Vec<f64> {
     let mut plane = vec![SKY; width * height];
     let sigma = FWHM / (8.0 * 2f64.libm_ln()).sqrt();
@@ -91,9 +85,9 @@ fn signal(width: usize, height: usize, seed: u64) -> Vec<f64> {
 }
 
 /// `width` × `height` samples of sky stored as `bitpix` from `seed`, as a camera writes a
-/// light: [`signal`] with the photon noise its own electrons give at [`EGAIN`] and the read
-/// noise, clamped to `[0, 1]` of full scale. An `i16` frame is the camera's: `u16` counts stored
-/// with `BZERO = 32768`; the other integers span their positive range, the floats `[0, 1]`.
+/// light: [`signal`] with photon noise at [`EGAIN`] and read noise, clamped to `[0, 1]` of
+/// full scale. An `i16` frame is `u16` counts stored with `BZERO = 32768`; the other integers
+/// span their positive range, the floats `[0, 1]`.
 #[expect(clippy::cast_sign_loss, reason = "every value is clamped to [0, 1]")]
 pub(crate) fn sky(bitpix: Bitpix, width: usize, height: usize, seed: u64) -> Image {
     let mut draws = SplitMix::new(seed);
@@ -130,8 +124,8 @@ pub(crate) fn sky(bitpix: Bitpix, width: usize, height: usize, seed: u64) -> Ima
     Image::new(shape, data, Scaling::IDENTITY).unwrap()
 }
 
-/// The defect mask of [`sky`] at `seed`, `u8` flags of a defect map: one pixel in 2000 hot,
-/// three bad columns, and each star core the signal saturates.
+/// The defect mask of [`sky`] at `seed`: one pixel in 2000 hot, three bad columns, and each
+/// saturated star core.
 #[cfg(feature = "compression")]
 pub(crate) fn mask(width: usize, height: usize, seed: u64) -> Image {
     let mut draws = SplitMix::new(seed ^ 0x4D41_534B);
@@ -151,9 +145,8 @@ pub(crate) fn mask(width: usize, height: usize, seed: u64) -> Image {
     .unwrap()
 }
 
-/// The header a capture program writes on a light, past the structural keywords the image
-/// sets: the exposure, the camera, the mount, the site, the target and the software. A plate
-/// solver adds [`light_header`]'s solution to it later.
+/// The header a capture program writes on a light, past the structural keywords: exposure,
+/// camera, mount, site, target and software. A plate solver adds [`light_header`]'s solution.
 pub(crate) fn capture_header() -> Header {
     let mut header = Header::new();
     header
@@ -235,7 +228,6 @@ pub(crate) fn solve(header: &mut Header) {
         .set_internal("CD2_2", -3.584e-5);
 }
 
-/// The columns of the source catalog, one value a star.
 #[derive(Debug)]
 struct CatalogColumns {
     number: Vec<i32>,
@@ -251,9 +243,9 @@ struct CatalogColumns {
 }
 
 impl CatalogColumns {
-    /// The [`CATALOG_ROWS`] stars of [`stars`] at the frame's seed: a running number, the
-    /// position in pixels (1-based) and on the sky through [`light_header`]'s plate solution,
-    /// the flux and its error, the width and the elongation, and the extraction flags.
+    /// The [`CATALOG_ROWS`] stars of [`stars`] at the frame's seed: number, 1-based pixel and
+    /// sky position through [`light_header`]'s solution, flux and error, width, elongation and
+    /// extraction flags.
     fn new() -> Self {
         let stars = stars(WIDTH, HEIGHT, 1);
         assert_eq!(stars.len(), CATALOG_ROWS, "a row for each star");
@@ -289,8 +281,7 @@ impl CatalogColumns {
     }
 }
 
-/// The source catalog of the standard frame, the stars of [`stars`] at its seed, as a
-/// binary table.
+/// The source catalog of the standard frame as a binary table.
 pub(crate) fn catalog() -> Builder {
     let c = CatalogColumns::new();
     let columns = vec![
@@ -308,7 +299,6 @@ pub(crate) fn catalog() -> Builder {
     Builder::with_columns(CATALOG_ROWS, columns).unwrap()
 }
 
-/// The bytes of one row of [`ascii_catalog`]: the widths of its fields.
 pub(crate) const ASCII_CATALOG_ROW_BYTES: usize = 7 + 2 * 10 + 2 * 13 + 2 * 15 + 2 * 8 + 3;
 
 /// The source catalog as an ASCII table, as older survey catalogs store it.
@@ -342,18 +332,15 @@ pub(crate) fn ascii_catalog() -> AsciiBuilder {
     AsciiBuilder::with_columns(CATALOG_ROWS, columns).unwrap()
 }
 
-/// The CCDs of [`mosaic`], as a wide-field camera lays them out (DECam has 62).
 pub(crate) const MOSAIC_CCDS: usize = 60;
 
-/// The CCD images of a mosaic: [`MOSAIC_CCDS`] `i16` images of 512 × 256 sky, each from its
-/// own seed.
+/// The CCD images of a mosaic: [`MOSAIC_CCDS`] `i16` images of 512 × 256 sky, one seed each.
 pub(crate) fn mosaic() -> Vec<Image> {
     (1..=MOSAIC_CCDS)
         .map(|ccd| sky(Bitpix::I16, 512, 256, ccd as u64))
         .collect()
 }
 
-/// The `EXTNAME` of the mosaic CCD `ccd`, counted from one: `CCD1` to `CCD60`.
 pub(crate) fn ccd_name(ccd: usize) -> String {
     format!("CCD{ccd}")
 }

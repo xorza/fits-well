@@ -5,9 +5,8 @@ use crate::bintable::vla_column::{VlaCell, VlaColumn};
 use crate::fits_error::CompressedDataDefect;
 use crate::fits_error::Result;
 
-/// The three per-tile source columns (§10.1.3): the primary `COMPRESSED_DATA` and
-/// the `GZIP_COMPRESSED_DATA` / `UNCOMPRESSED_DATA` fallbacks. Any of them may be
-/// absent, and each tile takes the first with a non-empty cell.
+/// The three per-tile source columns (§10.1.3): `COMPRESSED_DATA` and the
+/// `GZIP_COMPRESSED_DATA` / `UNCOMPRESSED_DATA` fallbacks. Any may be absent.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TileSources<'a> {
     primary: Option<VlaColumn<'a>>,
@@ -15,7 +14,7 @@ pub(super) struct TileSources<'a> {
     uncompressed: Option<VlaColumn<'a>>,
 }
 
-/// The resolved source for one tile — which non-empty column holds its bytes.
+/// Which non-empty column holds one tile's bytes.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum TileSource<'a> {
     Compressed(VlaCell<'a>),
@@ -40,9 +39,8 @@ impl<'a> TileSources<'a> {
         self.gzip_fallback.is_some()
     }
 
-    /// The source of the tile in table row `row`: the primary `COMPRESSED_DATA` cell,
-    /// then the gzip and uncompressed fallbacks, each read only when the ones before it
-    /// are empty, as cfitsio reads them. Errors when every cell is empty.
+    /// The source of the tile in table row `row`: the first non-empty cell, in the order
+    /// `COMPRESSED_DATA`, gzip, uncompressed, as cfitsio reads them. Errors when all are empty.
     pub(super) fn source(&self, row: usize) -> Result<TileSource<'a>> {
         let cell = |column: Option<VlaColumn<'a>>| -> Result<Option<VlaCell<'a>>> {
             Ok(column

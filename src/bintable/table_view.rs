@@ -14,9 +14,9 @@ use crate::column::ColumnSelector;
 use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 
-/// A binary table's columns and extent over a data unit it borrows — the reader's
-/// in-place source bytes, a reused selection buffer, or an owned [`Table`]'s
-/// storage. Every column decode goes through it.
+/// A binary table's columns and extent over a data unit it borrows: the reader's in-place
+/// source bytes, a reused selection buffer, or an owned [`Table`]'s storage. Every column
+/// decode goes through it.
 ///
 /// [`Table`]: crate::bintable::Table
 #[derive(Debug, Clone, Copy)]
@@ -85,7 +85,6 @@ impl<'a> TableView<'a> {
         Ok(ColumnReader::new(*self, index))
     }
 
-    /// The raw bytes of column `col` in row `r`.
     pub(crate) fn cell(&self, col: &Column, r: usize) -> &'a [u8] {
         let start = r * self.extent.row_len + col.byte_offset;
         &self.bytes[start..start + col.tform.byte_width()]

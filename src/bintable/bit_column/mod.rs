@@ -7,12 +7,11 @@ use crate::bintable::element_kind::ElementKind;
 use crate::bintable::table_view::TableView;
 use crate::bintable::tform::Storage;
 
-/// A binary table's `X` (bit-array) column as a borrowed, 2-D bit view — from
-/// [`ColumnReader::bits`](crate::table::ColumnReader::bits)
-/// (rectangular, `row_count × repeat`) or
-/// [`ColumnReader::vla_bits`](crate::table::ColumnReader::vla_bits)
-/// (jagged `PX`/`QX`). Bits are MSB-first (§7.3.2) and viewed in place over the data
-/// unit, so this borrows the table and can't outlive it. Each row is a [`BitView`].
+/// A binary table's `X` (bit-array) column as a borrowed 2-D bit view, from
+/// [`ColumnReader::bits`](crate::table::ColumnReader::bits) (rectangular, `row_count × repeat`)
+/// or [`ColumnReader::vla_bits`](crate::table::ColumnReader::vla_bits) (jagged `PX`/`QX`).
+/// Bits are MSB-first (§7.3.2) and viewed in place, so it borrows the table. Each row is a
+/// [`BitView`].
 ///
 /// ```
 /// # fn read(table: &fits_well::table::Table, row: usize) -> fits_well::Result<()> {
@@ -35,12 +34,10 @@ impl<'a> BitColumn<'a> {
         BitColumn { table, index }
     }
 
-    /// The number of rows.
     pub const fn len(&self) -> usize {
         self.table.extent.row_count
     }
 
-    /// Whether the column has no rows.
     pub const fn is_empty(&self) -> bool {
         self.table.extent.row_count == 0
     }

@@ -5,22 +5,20 @@ use std::ops::Range;
 use crate::allocation;
 use crate::fits_error::Result;
 
-/// The tiling of an N-d image: axis lengths, per-axis tile sizes, and the derived
-/// strides and per-axis tile counts. Iterating `0..ntiles()` and calling `tile_into`
-/// yields each tile's clipped dimensions and the flat starts of its rows.
+/// The tiling of an N-d image: axis lengths, tile sizes, and the derived strides and tile
+/// counts. Calling `tile_into` for each of `0..ntiles()` yields each tile's clipped dimensions
+/// and the flat starts of its rows.
 #[derive(Debug)]
 pub(super) struct TileGeometry {
     dims: Vec<usize>,
     tiles: Vec<usize>,
     stride: Vec<usize>,
     ntiles_axis: Vec<usize>,
-    /// The extent of the largest tile: the tile's, clipped to the image.
     max_tile: Vec<usize>,
 }
 
-/// The runs of an image that the tiles at each index along its slowest axis write,
-/// from [`TileGeometry::bands`]: `count` bands of `len` samples, the last one shorter,
-/// each written by `tiles` consecutive tiles.
+/// From [`TileGeometry::bands`]: `count` runs of `len` samples (the last shorter) of an image,
+/// each written by `tiles` consecutive tiles at one index along the slowest axis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Bands {
     pub(super) count: usize,
@@ -33,7 +31,6 @@ impl Bands {
         band * self.tiles..(band + 1) * self.tiles
     }
 
-    /// The part `values` of the plane that band `band` fills.
     pub(super) const fn part<D>(self, band: usize, values: &mut [D]) -> PlanePart<'_, D> {
         PlanePart {
             values,
@@ -42,32 +39,28 @@ impl Bands {
     }
 }
 
-/// The part of an image plane from flat index `start` on, which one band of tiles fills.
+/// The part of an image plane from flat index `start` that one band of tiles fills.
 #[derive(Debug)]
 pub(super) struct PlanePart<'a, D> {
     pub(super) values: &'a mut [D],
     pub(super) start: usize,
 }
 
-/// Reusable per-tile scratch, filled by [`TileGeometry::tile_into`] so a tile loop
-/// allocates these buffers once, not per tile (`row_bases` is the dominant cost).
+/// Per-tile scratch filled by [`TileGeometry::tile_into`], so a tile loop allocates once
+/// (`row_bases` is the dominant cost).
 #[derive(Debug, Default)]
 pub(super) struct TileScratch {
-    /// Per-axis origin of the current tile.
     pub(super) origin: Vec<usize>,
     /// Edge-clipped per-axis extent of the tile, fastest axis first.
     pub(super) tdims: Vec<usize>,
-    /// Flat start of each contiguous tile row in the full image (length = the product
-    /// of `tdims[1..]`). Axis 0 has stride 1, so a row is `row_len` contiguous elements.
+    /// Flat start of each tile row in the full image (length = the product of `tdims[1..]`).
+    /// Axis 0 has stride 1, so a row is `row_len` contiguous elements.
     pub(super) row_bases: Vec<usize>,
-    /// Elements per row (`tdims[0]`): the fastest-axis extent.
     pub(super) row_len: usize,
-    /// The odometer over the higher axes that [`TileGeometry::tile_into`] walks.
     coord: Vec<usize>,
 }
 
-/// The elements of a [`TileScratch`]'s buffers that the largest tile of a geometry
-/// fills: its origin, extent and odometer, an element an axis, and its row starts.
+/// The element counts of a [`TileScratch`]'s buffers that the largest tile fills.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct TileCapacities {
     axes: usize,
@@ -75,14 +68,13 @@ pub(super) struct TileCapacities {
 }
 
 impl TileCapacities {
-    /// The heap bytes the buffers take.
     pub(super) const fn heap_bytes(&self) -> usize {
         (3 * self.axes + self.rows) * size_of::<usize>()
     }
 }
 
 impl TileScratch {
-    /// Grow the buffers to `capacities`, no room past them.
+    /// Grow the buffers to exactly `capacities`.
     pub(super) fn reserve(&mut self, capacities: &TileCapacities) -> Result<()> {
         allocation::try_grow_to(&mut self.origin, capacities.axes)?;
         allocation::try_grow_to(&mut self.tdims, capacities.axes)?;
@@ -90,13 +82,12 @@ impl TileScratch {
         allocation::try_grow_to(&mut self.row_bases, capacities.rows)
     }
 
-    /// Total pixels in the current tile (`row_len × row_count`).
     pub(super) const fn nelem(&self) -> usize {
         self.row_len * self.row_bases.len()
     }
 
-    /// Write this tile's `values` into `out`, a part of the full image plane, converting
-    /// each as it lands. Axis 0 has stride 1, so every row copies as a contiguous slice.
+    /// Write this tile's `values` into `out`, a part of the full image plane, converting each as
+    /// it lands.
     pub(super) fn scatter_rows_into<S: Copy, D>(
         &self,
         out: &mut PlanePart<'_, D>,
@@ -117,8 +108,7 @@ impl TileScratch {
     }
 
     /// Write only this tile's intersection with `ranges` into a section plane of
-    /// `selected_shape`. Rows outside the section are skipped whole; the surviving row
-    /// is clipped on axis 0 and copied as one contiguous run.
+    /// `selected_shape`. Rows outside the section are skipped; the rest are clipped on axis 0.
     pub(super) fn scatter_section_into<S: Copy, D: Copy>(
         &self,
         ranges: &[Range<usize>],
@@ -194,7 +184,6 @@ impl TileGeometry {
         }
     }
 
-    /// The heap bytes the geometry takes: its per-axis lists.
     pub(super) const fn heap_bytes(&self) -> usize {
         (self.dims.capacity()
             + self.tiles.capacity()
@@ -204,12 +193,10 @@ impl TileGeometry {
             * size_of::<usize>()
     }
 
-    /// The extent of the largest tile, a length an axis.
     pub(super) fn max_tile(&self) -> &[usize] {
         &self.max_tile
     }
 
-    /// What [`Self::tile_into`] fills of a [`TileScratch`] for the largest tile.
     pub(super) fn tile_capacities(&self) -> TileCapacities {
         let rows = self.max_tile.iter().skip(1).product();
         TileCapacities {
@@ -218,12 +205,11 @@ impl TileGeometry {
         }
     }
 
-    /// The tile extents along each axis.
     pub(super) fn tiles(&self) -> &[usize] {
         &self.tiles
     }
 
-    /// The tiles of the grid: none for an image with no pixels, a `NAXIS = 0` one too.
+    /// The tiles of the grid; none for an image with no pixels, `NAXIS = 0` included.
     pub(super) fn ntiles(&self) -> usize {
         if self.ntiles_axis.is_empty() || self.ntiles_axis.contains(&0) {
             0
@@ -232,8 +218,8 @@ impl TileGeometry {
         }
     }
 
-    /// The bands of the slowest axis: the tiles at one index along it write one
-    /// contiguous run of the image, and no other tile writes into it.
+    /// The bands of the slowest axis: the tiles at one index along it write one contiguous run
+    /// of the image, and no other tile does.
     pub(super) fn bands(&self) -> Bands {
         let Some(last) = self.dims.len().checked_sub(1) else {
             return Bands {
@@ -253,8 +239,7 @@ impl TileGeometry {
         self.max_tile.iter().product()
     }
 
-    /// Fill `s` (reusing its buffers) with tile `t`'s edge-clipped extent and the
-    /// flat indices of its pixels in the full image.
+    /// Fill `s` with tile `t`'s edge-clipped extent and the flat indices of its rows.
     pub(super) fn tile_into(&self, t: usize, s: &mut TileScratch) {
         let n = self.dims.len();
         s.origin.clear();
@@ -267,9 +252,8 @@ impl TileGeometry {
             s.origin.push(origin);
             s.tdims.push(self.tiles[i].min(self.dims[i] - origin));
         }
-        // Only the row starts are emitted, by an odometer over the higher axes that keeps
-        // `flat` by stride adds, with no per-pixel division. The row order is a row-major
-        // pixel walk.
+        // An odometer over the higher axes keeps `flat` by stride adds, with no per-pixel
+        // division; rows come out in row-major order.
         s.row_len = if n == 0 { 1 } else { s.tdims[0] };
         let row_count: usize = if n <= 1 {
             1
@@ -343,7 +327,6 @@ mod tests {
 
     #[test]
     fn tile_into_rows_match_layout() {
-        // Expands the rows back to the flat pixel indices the expectations are written in.
         fn flat(s: &TileScratch) -> Vec<usize> {
             let mut v = Vec::new();
             for &b in &s.row_bases {
@@ -352,8 +335,8 @@ mod tests {
             v
         }
 
-        // 4×3 image (x fastest, strides [1, 4]) tiled 2×2 → 4 tiles; the top row of tiles
-        // is edge-clipped to height 1. Same scratch reused across tiles (no stale rows).
+        // 4×3 image (x fastest, strides [1, 4]) tiled 2×2 → 4 tiles; the top row of tiles is
+        // clipped to height 1. The scratch is reused across tiles.
         let geom = TileGeometry::new(&[4, 3], [2, 2]);
         assert_eq!(geom.ntiles(), 4);
         assert_eq!(geom.max_tile_elements(), 4);
@@ -372,8 +355,8 @@ mod tests {
             assert_eq!(&flat(&s), pixels, "tile {t} pixels");
         }
 
-        // 4×2×2 image (strides [1, 4, 8]) tiled 2×2×2 → 2 tiles: exercises the odometer
-        // carrying across the two higher axes; each tile is 4 rows of 2.
+        // 4×2×2 image (strides [1, 4, 8]) tiled 2×2×2 → 2 tiles: the odometer carries across
+        // the two higher axes; each tile is 4 rows of 2.
         let geom3 = TileGeometry::new(&[4, 2, 2], [2, 2, 2]);
         assert_eq!(geom3.ntiles(), 2);
         geom3.tile_into(0, &mut s);

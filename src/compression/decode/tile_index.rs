@@ -7,10 +7,8 @@ use crate::compression::decode::tile_value::TileColumn;
 use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 
-/// The main table of a tiled image's container: a row a tile, which holds the tile's
-/// descriptors into the heap and its per-tile parameters. Read when the image is opened
-/// and kept, so a read of some tiles fetches only their heap cells, and the bytes a read
-/// holds are known before it starts.
+/// The main table of a tiled image's container: a row per tile with its heap descriptors and
+/// per-tile parameters. Read at open and kept, so a read fetches only its tiles' heap cells.
 #[derive(Debug, Default)]
 pub(crate) struct TileIndex {
     rows: Vec<u8>,
@@ -20,8 +18,7 @@ pub(crate) struct TileIndex {
 }
 
 impl TileIndex {
-    /// The rows of the container `schema` describes, which `read_rows` appends to the
-    /// buffer it is given.
+    /// The rows of the container `schema` describes, appended by `read_rows`.
     pub(super) fn read(
         schema: &Schema,
         read_rows: impl FnOnce(usize, &mut Vec<u8>) -> Result<()>,
@@ -47,12 +44,10 @@ impl TileIndex {
         zblank.read_integer(table, "ZBLANK")
     }
 
-    /// The rows as a table of the container `schema` describes, with no heap.
     pub(crate) fn table<'a>(&'a self, schema: &'a Schema) -> TableView<'a> {
         TableView::compact(schema, schema.extent.row_count, &self.rows)
     }
 
-    /// The main table's bytes, a row a tile.
     pub(crate) fn rows(&self) -> &[u8] {
         &self.rows
     }
@@ -69,7 +64,6 @@ impl TileIndex {
         self.zblank.values()
     }
 
-    /// The heap bytes the index holds.
     pub(crate) const fn heap_bytes(&self) -> usize {
         self.rows.capacity()
             + self.zscale.heap_bytes()
@@ -78,7 +72,6 @@ impl TileIndex {
     }
 }
 
-/// The bytes of the main table `schema` describes.
 fn main_len(schema: &Schema) -> Result<usize> {
     schema
         .extent
@@ -95,7 +88,6 @@ pub(crate) mod internals {
     use crate::fits_error::Result;
 
     impl TileIndex {
-        /// The index of `table`, a container already in memory, which `schema` describes.
         pub(crate) fn of_table(schema: &Schema, table: TableView<'_>) -> Result<Self> {
             let mut index = Self::default();
             index.rows.extend_from_slice(table.main_rows());

@@ -1,13 +1,10 @@
 //! Tiled table compression (§10.3) — a port of cfitsio's `fits_compress_table`/
 //! `fits_uncompress_table`.
 //!
-//! The table is split into row-tiles of `ZTILELEN` rows. Within a tile each
-//! column is transposed to column-major order and compressed independently with
-//! its `ZCTYPn` codec (`GZIP_1`/`GZIP_2`/`RICE_1`/`NOCOMPRESS`). The compressed
-//! table is itself a `BINTABLE` with `ZTABLE = T`: one row per tile, one `1QB`
-//! variable-length byte column per original column, the compressed bytes living
-//! in the heap. The original `TFORMn`/`NAXIS1`/`NAXIS2`/`PCOUNT` are preserved
-//! as `ZFORMn`/`ZNAXIS1`/`ZNAXIS2`/`ZPCOUNT`.
+//! The table is split into row-tiles of `ZTILELEN` rows. Within a tile each column is transposed
+//! to column-major order and compressed with its `ZCTYPn` codec. The result is a `BINTABLE` with
+//! `ZTABLE = T`: one row per tile, one `1QB` byte column per original column, the compressed
+//! bytes in the heap.
 
 use crate::allocation;
 use crate::bintable::descriptor::{DescriptorWidth, PqDescriptor};
@@ -43,19 +40,16 @@ use std::ops::Range;
 #[derive(Debug)]
 struct ColMeta {
     tform: Tform,
-    /// Bytes per row for this column — the descriptor for a `P`/`Q` column.
+    /// Bytes per row of this column; the descriptor's size for a `P`/`Q` column.
     width: usize,
-    /// Byte offset of this column within a row.
     offset: usize,
-    /// `GZIP_1`, `GZIP_2`, `RICE_1` or `NOCOMPRESS`, valid for the column's type:
-    /// [`ColMeta::chosen`] clamps a request and [`ColMeta::declared`] refuses an invalid
-    /// `ZCTYPn`.
+    /// Valid for the column's type: [`ColMeta::chosen`] clamps a request and
+    /// [`ColMeta::declared`] refuses an invalid `ZCTYPn`.
     codec: TileCodec,
 }
 
 impl ColMeta {
-    /// Copy the decompressed cells `column` into their place in each row of `out`, a
-    /// tile's rows `row_len` bytes each.
+    /// Copy the decompressed cells of `column` into each row of `out`, `row_len` bytes a row.
     fn scatter(&self, column: &[u8], out: &mut [u8], row_len: usize) {
         let rows = out.len() / row_len;
         debug_assert_eq!(out.len(), rows * row_len, "whole rows");
@@ -69,8 +63,8 @@ impl ColMeta {
         }
     }
 
-    /// Compress one tile's column-major raw bytes per the column's codec, and lend the
-    /// stream from `scratch`, or the bytes themselves for `NOCOMPRESS`.
+    /// Compress one tile's column-major bytes, lending the stream from `scratch` (the bytes
+    /// themselves for `NOCOMPRESS`).
     fn compress<'s>(&self, bytes: &'s [u8], scratch: &'s mut CodecScratch) -> Result<&'s [u8]> {
         self.codec.encode(
             self.tile(&[self.element_count(bytes.len())]),
@@ -79,17 +73,16 @@ impl ColMeta {
         )
     }
 
-    /// The column `tform` at `offset`, compressed with `requested` clamped to a
-    /// codec valid for its type, as cfitsio does when it writes.
+    /// The column `tform` at `offset`, with `requested` clamped to a codec valid for its type as
+    /// cfitsio does.
     fn chosen(tform: &Tform, offset: usize, requested: TileCodec) -> Self {
         let mut meta = Self::declared_unchecked(tform, offset, requested);
         meta.codec = meta.with_rice_width(pick_codec(meta.compression_kind(), requested));
         meta
     }
 
-    /// The column `tform` at `offset` with the codec its `ZCTYPn` declares. Errors
-    /// when that codec cannot encode the column's type (`RICE_1` takes only `B`, `I`
-    /// and `J` values).
+    /// The column `tform` at `offset` with its declared `ZCTYPn`. Errors when that codec cannot
+    /// encode the column's type (`RICE_1` takes only `B`, `I` and `J`).
     const fn declared(tform: &Tform, offset: usize, codec: TileCodec) -> Result<Self> {
         let mut meta = Self::declared_unchecked(tform, offset, codec);
         if matches!(codec, TileCodec::Rice(_)) && meta.rice_width().is_none() {
@@ -122,8 +115,7 @@ impl ColMeta {
         }
     }
 
-    /// One tile of `count` of the column's elements as its codec sees them, typed by
-    /// [`Self::sample_width`].
+    /// One tile of `count` elements as its codec sees them, typed by [`Self::sample_width`].
     const fn tile<'c>(&self, count: &'c [usize; 1]) -> Tile<'c> {
         Tile {
             shape: count,
@@ -132,9 +124,8 @@ impl ColMeta {
         }
     }
 
-    /// The integer type the codec reads the column's values as: `RICE_1`'s pixel width,
-    /// and the `GZIP_2` shuffle width for the multi-byte numeric types cfitsio shuffles
-    /// (`I`/`J`/`E`/`K`/`D`); 1 byte for any other.
+    /// The integer width the codec reads the column's values as: `RICE_1`'s pixel width, or the
+    /// `GZIP_2` shuffle width for the types cfitsio shuffles (`I`/`J`/`E`/`K`/`D`); else 1 byte.
     const fn sample_width(&self) -> IntBitpix {
         match self.compression_kind() {
             ElementKind::I16 => IntBitpix::I16,
@@ -144,7 +135,6 @@ impl ColMeta {
         }
     }
 
-    /// The column's elements in `bytes`.
     const fn element_count(&self, bytes: usize) -> usize {
         bytes / self.sample_width().elem_size()
     }
@@ -157,20 +147,18 @@ impl ColMeta {
         self.is_vla() && self.width != 0
     }
 
-    /// The descriptors of an array column.
     const fn descriptor_width(&self) -> DescriptorWidth {
         self.tform
             .descriptor_width()
             .expect("descriptors are read from an array column")
     }
 
-    /// The type of the values that are compressed: a fixed column's cells, or an array
-    /// column's heap elements.
+    /// The compressed values' type: a fixed column's cells, or an array column's heap elements.
     const fn compression_kind(&self) -> ElementKind {
         self.tform.element()
     }
 
-    /// `RICE_1` pixel width (`B`, `I` and `J`); other types can't use Rice.
+    /// `RICE_1` pixel width; only `B`, `I` and `J` can use Rice.
     const fn rice_width(&self) -> Option<IntBitpix> {
         match self.compression_kind() {
             ElementKind::U8 => Some(IntBitpix::U8),
@@ -181,8 +169,8 @@ impl ColMeta {
     }
 }
 
-/// Clamp a requested codec to one valid for the column type, mirroring cfitsio's
-/// per-type sanity overrides; a gzip codec keeps the requested level.
+/// Clamp a requested codec to one valid for the column type, as cfitsio does; a gzip codec keeps
+/// the requested level.
 fn pick_codec(kind: ElementKind, requested: TileCodec) -> TileCodec {
     debug_assert!(
         requested != TileCodec::NoCompress,
@@ -212,20 +200,18 @@ fn pick_codec(kind: ElementKind, requested: TileCodec) -> TileCodec {
     }
 }
 
-/// The cells of a table being compressed, read by column: what a tile of each column is
-/// made from. A table built for a write gives them with no row-major copy of itself.
+/// The cells of a table being compressed, read by column, with no row-major copy of the table.
 pub(crate) trait TableCells: Sync {
-    /// Append the stored bytes of the fixed-width `column`'s cells in `rows` to `out`.
+    /// Append the stored bytes of fixed-width `column`'s cells in `rows` to `out`.
     fn fixed(&self, column: usize, rows: Range<usize>, out: &mut Vec<u8>);
 
-    /// Append the stored bytes of the variable-length `column`'s array at `row` to
-    /// `out`, and give the descriptor the uncompressed table holds for it.
+    /// Append the stored bytes of variable-length `column`'s array at `row` to `out`, and give
+    /// its descriptor in the uncompressed table.
     fn array(&self, column: usize, row: usize, out: &mut Vec<u8>) -> PqDescriptor;
 }
 
-/// Compress the `BINTABLE` that `header` describes, its cells from `cells`, into a
-/// `ZTABLE` container, with the tile height and the codec of every column from
-/// `config`: its header and its data unit, the Q descriptors and the heap.
+/// Compress the `BINTABLE` that `header` describes, its cells from `cells`, into a `ZTABLE`
+/// container's header and data unit, with the tile height and column codecs from `config`.
 pub(crate) fn compress_table<C: TableCells>(
     header: &Header,
     cells: &C,
@@ -263,10 +249,8 @@ pub(crate) fn compress_table<C: TableCells>(
         encode.encode_tile(scratch, tile)
     })?;
 
-    // The heap holds the fixed columns' cells, then every array, then the arrays'
-    // descriptor blocks, so the arrays' offsets are prefix sums of lengths known before
-    // any block is compressed, and each block gzips on its own, in parallel, rather than
-    // inside a serial walk that a block's compressed length would hold up.
+    // The heap holds the fixed columns' cells, every array, then the arrays' descriptor blocks.
+    // Array offsets are prefix sums of lengths known up front, so each block gzips in parallel.
     let fixed_len = comps.iter().try_fold(0usize, |len, comp| match comp {
         EncodedColumn::Fixed(bytes) => len.checked_add(bytes.len()),
         EncodedColumn::Variable { .. } => Some(len),
@@ -337,9 +321,9 @@ pub(crate) fn compress_table<C: TableCells>(
     })
 }
 
-/// The gzip codec a table compressed with `compression`, whose column codec is
-/// `requested`, writes its descriptor blocks with: at its gzip level, else the default.
-/// Errors for a compression a table cannot take.
+/// The gzip codec for the descriptor blocks of a table compressed with `compression` and column
+/// codec `requested`: its gzip level, else the default. Errors for a compression a table cannot
+/// take.
 const fn table_codec_gzip(compression: Compression, requested: TileCodec) -> Result<TileCodec> {
     match compression {
         Compression::Gzip(_) | Compression::Rice => {}
@@ -363,9 +347,7 @@ const fn table_codec_gzip(compression: Compression, requested: TileCodec) -> Res
     Ok(TileCodec::Gzip1 { level })
 }
 
-/// What a table compression holds fixed: the table's header and cells, each column's
-/// codec and layout, the tile height and the table's extent, and the codec of the
-/// descriptor blocks.
+/// What a table compression holds fixed across tiles.
 #[derive(Debug, Clone, Copy)]
 struct TableEncode<'a, C> {
     header: &'a Header,
@@ -378,14 +360,12 @@ struct TableEncode<'a, C> {
 }
 
 impl<C: TableCells> TableEncode<'_, C> {
-    /// The row tiles, the container's rows.
     const fn chunk_count(&self) -> usize {
         self.row_count.div_ceil(self.rows_per_tile)
     }
 
-    /// Tile `tile`, column `tile % ncols` of chunk `tile / ncols`, compressed: a fixed
-    /// column's cells as one stream, through the reused buffer that holds them, or an
-    /// array column's descriptors and arrays.
+    /// Tile `tile`, column `tile % ncols` of chunk `tile / ncols`, compressed: a fixed column's
+    /// cells as one stream, or an array column's descriptors and arrays.
     fn encode_tile(&self, scratch: &mut TableEncodeScratch, tile: usize) -> Result<EncodedColumn> {
         let column = tile % self.metas.len();
         let m = &self.metas[column];
@@ -406,8 +386,8 @@ impl<C: TableCells> TableEncode<'_, C> {
         Ok(EncodedColumn::Fixed(compressed))
     }
 
-    /// The arrays of the array column `column` in `rows`, each compressed, and their
-    /// original descriptors.
+    /// The arrays of array column `column` in `rows`, each compressed, with their original
+    /// descriptors.
     fn encode_arrays(
         &self,
         scratch: &mut TableEncodeScratch,
@@ -428,9 +408,8 @@ impl<C: TableCells> TableEncode<'_, C> {
         for (slot, row) in descriptors.chunks_exact_mut(m.width).zip(rows) {
             array.clear();
             self.cells.array(column, row, array).write(width, slot)?;
-            // An array the codec does not shrink is stored as is, as cfitsio — the
-            // reference implementation of §10.3 — stores it; a stored length equal
-            // to the raw length is then what marks it raw, and cannot be a stream.
+            // An array the codec does not shrink is stored raw, as cfitsio does; a stored length
+            // equal to the raw length marks it raw, and cannot be a stream.
             let stream = m.compress(array, &mut scratch.codec)?;
             values.extend_from_slice(if stream.len() < array.len() {
                 stream
@@ -445,10 +424,9 @@ impl<C: TableCells> TableEncode<'_, C> {
         })
     }
 
-    /// The compressed descriptor block of `comp`, an array tile whose arrays start at
-    /// heap offset `arrays_start`: its original descriptors, then those of its compressed
-    /// arrays, as cfitsio writes them, the reverse of the order FITS 4.0 §10.3.5 lists.
-    /// Nothing for a fixed tile.
+    /// The compressed descriptor block of array tile `comp`, whose arrays start at heap offset
+    /// `arrays_start`: its original descriptors, then those of its compressed arrays. This is
+    /// cfitsio's order, the reverse of the one FITS 4.0 §10.3.5 lists. Nothing for a fixed tile.
     fn encode_block(
         &self,
         comp: &EncodedColumn,
@@ -496,8 +474,8 @@ impl<C: TableCells> TableEncode<'_, C> {
             .to_vec())
     }
 
-    /// The container's header, a heap of `heap_len` bytes: the table's own, with the
-    /// `Z` keywords that restore it and the container's structure.
+    /// The container's header for a heap of `heap_len` bytes: the table's own plus the `Z`
+    /// keywords.
     fn header(&self, heap_len: usize) -> Result<Header> {
         let mut h = self.header.clone();
         h.set_internal(keywords::ZTABLE, true)
@@ -537,28 +515,23 @@ impl<C: TableCells> TableEncode<'_, C> {
     }
 }
 
-/// A tiled-compressed table's layout, read once from its container's header: the table
-/// it restores to, and where and how each tile column is stored.
+/// A tiled-compressed table's layout, read once from its container's header.
 #[derive(Debug)]
 pub(crate) struct TiledTable {
-    /// The restored table's header, which the tests of the restore read.
     #[cfg(test)]
     pub(crate) header: Header,
-    /// The restored table's schema: what every read of the table gives.
     pub(crate) schema: Schema,
     /// `ZTILELEN`, cut to `1..=nrows`.
     rows_per_tile: usize,
     metas: Vec<ColMeta>,
     /// Bytes `ZTHEAP` leaves between the main table and the heap.
     heap_gap: usize,
-    /// The bytes after the restored main table, `ZPCOUNT`: the gap and the heap, where
-    /// the original descriptors may point.
+    /// `ZPCOUNT`: the bytes after the restored main table, the gap and the heap.
     heap_len: usize,
 }
 
 impl TiledTable {
-    /// The layout `header`, a `ZTABLE` container's, declares, checked once, so no decode
-    /// checks it again.
+    /// The layout `header`, a `ZTABLE` container's, declares, checked here so no decode does.
     pub(crate) fn new(header: &Header) -> Result<Self> {
         debug_assert_eq!(header.get_logical(keywords::ZTABLE).unwrap(), Some(true));
         let naxis1 = header.require_usize(keywords::ZNAXIS.indexed(1)?)?;
@@ -662,16 +635,14 @@ impl TiledTable {
         })
     }
 
-    /// Whether a column of `columns` (every column when `None`) holds arrays of the
-    /// table's heap, whose compressed descriptors address the container's heap: a decode
-    /// of it then reads the whole container.
+    /// Whether a column of `columns` (every column when `None`) holds heap arrays, so a decode
+    /// of it reads the whole container.
     pub(crate) fn has_arrays(&self, columns: Option<&[bool]>) -> bool {
         self.metas.iter().enumerate().any(|(column, meta)| {
             meta.is_stored_vla() && columns.is_none_or(|columns| columns[column])
         })
     }
 
-    /// The row tiles, the container's rows, that hold `rows`.
     pub(crate) fn tiles(&self, rows: &Range<usize>) -> Range<usize> {
         if rows.is_empty() {
             return 0..0;
@@ -679,14 +650,12 @@ impl TiledTable {
         rows.start / self.rows_per_tile..rows.end.div_ceil(self.rows_per_tile)
     }
 
-    /// The tiles that hold `rows`, a range of the restored table's rows, decoded with the
-    /// heap arrays they reference and no other, of the `columns` selected (every column
-    /// when `None`), into `data`, whose buffer is reused. Every byte of a column not
-    /// selected is zero.
+    /// Decode the tiles that hold `rows`, with the heap arrays they reference, of the `columns`
+    /// selected (every column when `None`) into `data`, whose buffer is reused. Every byte of an
+    /// unselected column is zero.
     ///
-    /// A table with arrays decodes in two passes: the first reads each tile's descriptor
-    /// blocks to size its heap, so the restored rows and heap take one buffer sized once;
-    /// the second restores each tile's rows and writes its arrays in place.
+    /// A table with arrays decodes in two passes: the first reads each tile's descriptor blocks
+    /// to size the heap, so rows and heap take one buffer; the second restores rows and arrays.
     pub(crate) fn decode(
         &self,
         container_tiles: ContainerTiles<'_>,
@@ -811,9 +780,8 @@ pub(crate) struct ContainerTiles<'a> {
     pub(crate) first_tile: usize,
 }
 
-/// The inputs fixed for one decode: the tiled table, the container rows that hold its
-/// tiles, the container's cells, the columns it restores, every column when `None`, and
-/// the selected columns that hold arrays.
+/// The inputs fixed for one decode, including the columns it restores (every column when
+/// `None`) and the selected columns that hold arrays.
 #[derive(Debug, Clone, Copy)]
 struct TileDecode<'a> {
     table: &'a TiledTable,
@@ -828,7 +796,6 @@ impl TileDecode<'_> {
         self.columns.is_none_or(|columns| columns[column])
     }
 
-    /// The compressed cell of `column` in tile `chunk`.
     fn cell(&self, column: usize, chunk: usize) -> Result<&[u8]> {
         convert::stream_cell(
             self.cells[column].cell(chunk - self.tiles.first_tile)?,
@@ -836,7 +803,6 @@ impl TileDecode<'_> {
         )
     }
 
-    /// The rows of tile `chunk`.
     fn rows(&self, chunk: usize) -> usize {
         let table = self.table;
         table
@@ -865,8 +831,7 @@ impl TileDecode<'_> {
         Ok(())
     }
 
-    /// The heap bytes of each tile of `tiles`, the arrays its rows reference, read from
-    /// its descriptor blocks.
+    /// The heap bytes of each tile of `tiles`, read from its descriptor blocks.
     fn heap_lens(&self, tiles: Range<usize>) -> Result<Vec<usize>> {
         let heap_len = |state: &mut TileRestore, chunk: usize| -> Result<usize> {
             self.read_blocks(chunk, state)?;
@@ -883,11 +848,10 @@ impl TileDecode<'_> {
         }
     }
 
-    /// Read tile `chunk`'s descriptor block of each array column into `state`: the blocks
-    /// themselves, and each array's element count and byte length, row by row, each
-    /// column in turn, as a write and a plain selection lay the heap out. A block holds
-    /// the tile's original descriptors, then the Q descriptors of their compressed arrays,
-    /// as cfitsio and nom-tam-fits write and read them.
+    /// Read tile `chunk`'s descriptor block of each array column into `state`, with each
+    /// array's element count and byte length, row by row, each column in turn. A block holds the
+    /// tile's original descriptors, then the Q descriptors of their compressed arrays, as
+    /// cfitsio and nom-tam-fits write and read them.
     fn read_blocks(&self, chunk: usize, state: &mut TileRestore) -> Result<()> {
         let table = self.table;
         let rows = self.rows(chunk);
@@ -935,9 +899,8 @@ impl TileDecode<'_> {
         Ok(())
     }
 
-    /// Restore tile `chunk`: its fixed columns into `main`, its arrays into `heap`, each
-    /// row's arrays in turn, and their descriptors into `main`, offset by the bytes of the
-    /// heaps before it.
+    /// Restore tile `chunk`: fixed columns into `main`, arrays into `heap`, and their
+    /// descriptors into `main`, offset by the bytes of the heaps before it.
     fn restore_tile(
         &self,
         chunk: usize,
@@ -1013,16 +976,15 @@ impl TileDecode<'_> {
     }
 }
 
-/// One tile's part of the restored heap, and its offset from the heap's start.
+/// One tile's part of the restored heap, with its offset from the heap's start.
 #[derive(Debug)]
 struct TileHeap<'a> {
     bytes: &'a mut [u8],
     base: usize,
 }
 
-/// The buffers one worker restores a table tile through: the codec buffers, and the
-/// descriptor blocks of the tile's array columns, with where each starts and each array's
-/// element count and byte length, row by row, each column in turn.
+/// The buffers one worker restores a table tile through: codec buffers, and the tile's
+/// descriptor blocks with their starts and each array's element count and byte length.
 #[derive(Debug, Default)]
 struct TileRestore {
     codecs: CodecScratch,
@@ -1032,18 +994,16 @@ struct TileRestore {
     lengths: Vec<usize>,
 }
 
-/// The rows of a tiled-compressed table that [`TiledTable::decode`] restores: whole tiles
-/// and the heap arrays they reference, laid out as a table of their own.
+/// The rows [`TiledTable::decode`] restores: whole tiles and the heap arrays they reference,
+/// laid out as a table of their own.
 #[derive(Debug)]
 pub(crate) struct DecodedRows {
-    /// The row of the restored table that is row 0 here.
     pub(crate) first_row: usize,
     pub(crate) schema: Schema,
     pub(crate) data: Vec<u8>,
 }
 
-/// Whether `header` holds a keyword of the table compression or one it moves the
-/// table's own to.
+/// Whether `header` holds a table-compression keyword or one it moves the table's own to.
 fn has_compression_keyword(header: &Header) -> bool {
     header.into_iter().any(|record| {
         matches!(record.name(), Some(RecordName::Keyword(keyword))
@@ -1054,7 +1014,6 @@ fn has_compression_keyword(header: &Header) -> bool {
     })
 }
 
-/// The buffers a worker reuses from one table tile to the next.
 #[derive(Debug, Default)]
 struct TableEncodeScratch {
     column: Vec<u8>,
@@ -1071,8 +1030,7 @@ enum EncodedColumn {
     },
 }
 
-/// The codec a `ZCTYPn` spells: §10.3 takes the gzip codecs, `RICE_1` and
-/// `NOCOMPRESS` for a column, which the wavelet and the mask codecs have no meaning for.
+/// The codec a `ZCTYPn` spells: §10.3 allows the gzip codecs, `RICE_1` and `NOCOMPRESS`.
 fn column_codec(name: &str) -> Result<TileCodec> {
     match TileCodec::parse(name) {
         Ok(
@@ -1089,7 +1047,6 @@ fn column_codec(name: &str) -> Result<TileCodec> {
     }
 }
 
-/// A tile of `count` bytes, as a descriptor block is.
 const fn byte_tile(count: &[usize; 1]) -> Tile<'_> {
     Tile {
         shape: count,
@@ -1098,8 +1055,7 @@ const fn byte_tile(count: &[usize; 1]) -> Tile<'_> {
     }
 }
 
-/// A column's compressed bytes, a tile's cells of it or one of its arrays, with the
-/// column they restore.
+/// A column's compressed bytes, a tile's cells or one array, with the column they restore.
 #[derive(Debug, Clone, Copy)]
 struct ColumnStream<'a> {
     meta: &'a ColMeta,
@@ -1107,9 +1063,8 @@ struct ColumnStream<'a> {
 }
 
 impl ColumnStream<'_> {
-    /// The `rows` cells of a tile, lent from `codecs`. The inflate is bounded at their
-    /// exact size, `rows × width ≤ ZNAXIS2 × ZNAXIS1`, so a crafted cell cannot expand
-    /// unbounded.
+    /// The `rows` cells of a tile, lent from `codecs`. The inflate is bounded at their exact
+    /// size, `rows × width ≤ ZNAXIS2 × ZNAXIS1`, so a crafted cell cannot expand unbounded.
     fn decompress_cells<'s>(self, rows: usize, codecs: &'s mut CodecScratch) -> Result<&'s [u8]>
     where
         Self: 's,
@@ -1120,10 +1075,8 @@ impl ColumnStream<'_> {
         self.decompress(self.meta.codec, expected, codecs)
     }
 
-    /// One array of `expected` bytes, lent from `codecs`. cfitsio stores an array its
-    /// codec does not shrink as is, and every stream it does store is shorter than the
-    /// array: a length equal to the raw length marks a raw array (cfitsio
-    /// `fits_uncompress_table`), §10.3.6 notwithstanding.
+    /// One array of `expected` bytes, lent from `codecs`. A stored length equal to `expected`
+    /// marks a raw array, as in cfitsio's `fits_uncompress_table`, §10.3.6 notwithstanding.
     fn decompress_array<'s>(self, expected: usize, codecs: &'s mut CodecScratch) -> Result<&'s [u8]>
     where
         Self: 's,
@@ -1150,12 +1103,11 @@ impl ColumnStream<'_> {
     }
 }
 
-/// The codec of a tile's descriptor block, whose level a decode does not read.
+/// The codec of a tile's descriptor block; a decode does not read its level.
 const DESCRIPTOR_GZIP: TileCodec = TileCodec::Gzip1 {
     level: gzip::DEFAULT_GZIP_LEVEL,
 };
 
-/// The mixed-column table the table-compression tests compress.
 #[cfg(test)]
 pub(crate) mod internals {
     use crate::bintable::column_data::ColumnData;
@@ -1165,14 +1117,12 @@ pub(crate) mod internals {
     use crate::fits_writer::builder::WriteColumn;
     use crate::header_model::Header;
 
-    /// A restored header and its decompressed data unit.
     #[derive(Debug)]
     pub(crate) struct HduParts {
         pub(crate) header: Header,
         pub(crate) data: Vec<u8>,
     }
 
-    /// The table the container `header` and `table` hold, restored whole.
     pub(crate) fn uncompress_table(header: &Header, table: TableView<'_>) -> Result<HduParts> {
         let tiled = TiledTable::new(header)?;
         let data = tiled

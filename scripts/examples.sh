@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Each example, run once. `inspect` reads a sample file. A test holds this list to `examples/`.
+# Each example, run once; a test holds this list to `examples/`.
 set -euo pipefail
 
 cargo --locked run --example image

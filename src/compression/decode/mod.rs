@@ -1,18 +1,14 @@
 //! Tiled-image decompression (§10.1).
 //!
-//! Reassemble the per-tile codec output (`COMPRESSED_DATA`, with the
-//! `GZIP_COMPRESSED_DATA`/`UNCOMPRESSED_DATA` fallbacks) into the full [`Image`],
-//! de-quantizing float tiles (`ZSCALE`/`ZZERO`) on the way. The per-codec work lives
-//! in the sibling [`gzip`](crate::compression::gzip)/[`rice`](crate::compression::rice)/
-//! [`plio`](crate::compression::plio)/[`hcompress`](crate::compression::hcompress) modules;
-//! this drives the tile geometry, the fallback-column resolution, and the
-//! narrow-and-scatter into the output plane.
+//! Reassembles the per-tile codec output (`COMPRESSED_DATA`, with the
+//! `GZIP_COMPRESSED_DATA`/`UNCOMPRESSED_DATA` fallbacks) into the full [`Image`], de-quantizing
+//! float tiles on the way. The per-codec work lives in the sibling codec modules; this drives
+//! the tile geometry, fallback-column resolution and narrow-and-scatter into the output plane.
 //!
-//! The work splits by concern: [`TiledImage`](tiled_image::TiledImage) is what the
-//! header says the image and its tiling are,
-//! [`ImageDecodePlan`](image_decode_plan::ImageDecodePlan) is everything the decode
-//! resolves once up front, and [`DecodeBuffer`](decode_buffer::DecodeBuffer) is the
-//! caller's output plane, which selects the stored sample type the tiles narrow into.
+//! [`TiledImage`](tiled_image::TiledImage) is what the header says of the image and its
+//! tiling, [`ImageDecodePlan`](image_decode_plan::ImageDecodePlan) what the decode resolves up
+//! front, and [`DecodeBuffer`](decode_buffer::DecodeBuffer) the caller's output plane, which
+//! selects the stored sample type the tiles narrow into.
 //!
 //! [`Image`]: crate::image_model::Image
 

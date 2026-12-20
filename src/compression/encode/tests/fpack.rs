@@ -3,9 +3,9 @@
 
 use crate::compression::encode::tests::*;
 
-/// `ZDITHER0` is the byte sum of all the samples: two images whose first rows are
-/// equal get different seeds, the same image gives the same bytes, and a fixed seed
-/// is written as given and drives the decoder's dither.
+/// `ZDITHER0` is the byte sum of all the samples: images with equal first rows get different
+/// seeds, the same image gives the same bytes, and a fixed seed is written as given and
+/// drives the decoder's dither.
 #[test]
 fn dither_seed_comes_from_every_sample() {
     let write = |samples: Vec<f32>, dither: Dither| {
@@ -50,13 +50,12 @@ fn dither_seed_comes_from_every_sample() {
     assert_within_half_a_step(&mut reader, &first, 24, "fixed seed");
 }
 
-/// fits-well quantizes as fpack does: `fpack -q17 4` and `fpack -q17 -0.01` (CFITSIO
-/// 4.070, seed 17, `RICE_1`, row tiles) of the 64×16 f32 plane
-/// `1000 + ((2654435761·i) mod 2³²) / 2³² · 100` give the same `ZSCALE` and `ZZERO`
-/// for each tile and decode to the same floats as fits-well's write of that plane with
-/// the same quantization. cfitsio takes the level as a C `float`, so the absolute step
-/// is `0.01f32`. The plane has no run of three equal values, where the noise2 medians
-/// would differ (see `quantize::noise5`).
+/// fits-well quantizes as fpack does: `fpack -q17 4` and `-q17 -0.01` (CFITSIO 4.070, seed
+/// 17, `RICE_1`, row tiles) of the 64×16 f32 plane `1000 + ((2654435761·i) mod 2³²) / 2³² ·
+/// 100` give the same per-tile `ZSCALE`/`ZZERO` and decoded floats as fits-well's write.
+/// cfitsio takes the level as a C `float`, so the absolute step is `0.01f32`. The plane has
+/// no run of three equal values, where the noise2 medians would differ (see
+/// `quantize::noise5`).
 #[test]
 fn float_quantization_matches_fpack() {
     fn columns<S: Source>(r: &mut FitsReader<S>) -> [Vec<f64>; 2] {
@@ -102,10 +101,9 @@ fn float_quantization_matches_fpack() {
     }
 }
 
-/// fits-well's HCOMPRESS scale is fpack's: `fpack -h -s 2.5` and `fpack -h -s -30`
-/// (CFITSIO 4.070) of the 64×32 i16 plane `500 + ((40503·i) mod 65536) mod 200` decode to
-/// the same values as fits-well's write with `Hcompress::relative(2.5)` and
-/// `Hcompress::absolute(30.0)`, and record the same `ZVAL1`.
+/// fits-well's HCOMPRESS scale is fpack's: `fpack -h -s 2.5` and `-h -s -30` (CFITSIO 4.070)
+/// of the 64×32 i16 plane `500 + ((40503·i) mod 65536) mod 200` decode to the same values
+/// as `Hcompress::relative(2.5)` and `absolute(30.0)`, and record the same `ZVAL1`.
 #[test]
 fn hcompress_scales_match_fpack() {
     let plane: Vec<i16> = (0..64 * 32)

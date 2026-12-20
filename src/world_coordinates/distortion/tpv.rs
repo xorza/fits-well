@@ -1,5 +1,5 @@
-//! [`Tpv`]: the TPV polynomial (fits.gsfc.nasa.gov/registry/tpvwcs), a sequent
-//! distortion of the celestial intermediate coordinates.
+//! [`Tpv`]: the TPV polynomial (fits.gsfc.nasa.gov/registry/tpvwcs), a sequent distortion of
+//! the celestial intermediate coordinates.
 
 use crate::alternate::Alternate;
 use crate::fits_error::FitsError;
@@ -10,11 +10,9 @@ use crate::libm_ext::Libm;
 use crate::world_coordinates::distortion::{MAX_STEPS, converged};
 use crate::world_coordinates::header_read;
 
-/// The registered terms, `PVi_0` to `PVi_39`.
 const TERM_COUNT: usize = 40;
 
-/// One registered term in its first and second variables `(x, y)`, or a power of
-/// `r = √(x² + y²)`.
+/// One registered term in its variables `(x, y)`, or a power of `r = √(x² + y²)`.
 #[derive(Debug, Clone, Copy)]
 enum Term {
     Monomial { x: usize, y: usize },
@@ -43,11 +41,11 @@ const TERMS: [Term; TERM_COUNT] = {
     terms
 };
 
-/// The two TPV polynomials of a celestial pair: `ξ = P₁(x, y)` from the longitude axis's
-/// `PV`, and `η = P₂(y, x)` from the latitude axis's, its variables swapped, as wcslib
-/// maps them (`wcs.c`, `wcsset`). `x` and `y` are the intermediate coordinates in
-/// degrees. An absent term is 0, except `PVi_1`, which is 1, so a header with no `PV`
-/// is plain TAN, as the registration states.
+/// The two TPV polynomials of a celestial pair: `ξ = P₁(x, y)` from the longitude axis's `PV`
+/// and `η = P₂(y, x)` from the latitude axis's, variables swapped as wcslib maps them
+/// (`wcs.c`, `wcsset`). `x` and `y` are intermediate coordinates in degrees. An absent term is
+/// 0 except `PVi_1`, which is 1, so a header with no `PV` is plain TAN, as the registration
+/// states.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Tpv {
     xi: [f64; TERM_COUNT],
@@ -55,8 +53,8 @@ pub(crate) struct Tpv {
 }
 
 impl Tpv {
-    /// The polynomials the `PV` of the longitude axis `lng` and the latitude axis `lat`
-    /// (0-based) declare in the description `alt`.
+    /// The polynomials of the `PV` of longitude axis `lng` and latitude axis `lat` (0-based)
+    /// in the description `alt`.
     pub(crate) fn from_header(
         header: &Header,
         alt: Alternate,
@@ -82,7 +80,6 @@ impl Tpv {
         })
     }
 
-    /// The corrected coordinates `(ξ, η)` of the intermediate coordinates `(x, y)`.
     pub(crate) fn forward(&self, x: f64, y: f64) -> [f64; 2] {
         [value(&self.xi, x, y), value(&self.eta, y, x)]
     }
@@ -109,7 +106,6 @@ impl Tpv {
     }
 }
 
-/// The powers `x⁰` to `x⁷` and `y⁰` to `y⁷`, and `r`, that the terms take.
 #[derive(Debug, Clone, Copy)]
 struct Powers {
     x: [f64; 8],
@@ -133,8 +129,8 @@ impl Powers {
     }
 }
 
-/// One polynomial's value at `(x, y)`, the terms summed as [`evaluate`] sums them, so the
-/// two agree bit for bit.
+/// One polynomial's value at `(x, y)`, summed as [`evaluate`] sums it, so the two agree bit
+/// for bit.
 fn value(coefficients: &[f64; TERM_COUNT], x: f64, y: f64) -> f64 {
     let Powers { x: xp, y: yp, r } = Powers::new(x, y);
     let mut value = 0.0;
@@ -150,7 +146,6 @@ fn value(coefficients: &[f64; TERM_COUNT], x: f64, y: f64) -> f64 {
     value
 }
 
-/// One polynomial's value at `(x, y)` and its partial derivatives in `x` and `y`.
 fn evaluate(coefficients: &[f64; TERM_COUNT], x: f64, y: f64) -> [f64; 3] {
     let Powers { x: xp, y: yp, r } = Powers::new(x, y);
     let (mut value, mut dx, mut dy) = (0.0, 0.0, 0.0);

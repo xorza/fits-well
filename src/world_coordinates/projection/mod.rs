@@ -1,8 +1,5 @@
-//! Celestial projection classification and closed-set transform kernels.
-//!
-//! Each family's kernel holds the constants its parameters give, built once in
-//! [`Projection::parameters`], and its forward and inverse sit side by side in its
-//! file.
+//! Celestial projection classification and closed-set transform kernels. Each family's kernel
+//! holds the constants its parameters give, built once in [`Projection::parameters`].
 
 use crate::libm_ext::Libm;
 use std::f64::consts::PI;
@@ -28,7 +25,7 @@ mod healpix;
 mod perspective;
 mod zenithal;
 
-/// A celestial projection algorithm — the 3-letter `CTYPE` code.
+/// A celestial projection algorithm, the 3-letter `CTYPE` code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Projection {
     /// `TAN` — gnomonic (zenithal).
@@ -106,8 +103,7 @@ struct Entry {
     family: Family,
 }
 
-/// Each projection's `CTYPE` code and family, in declaration order, so the variant
-/// indexes its own entry.
+/// Each projection's `CTYPE` code and family, in declaration order.
 const TABLE: [Entry; 27] = {
     const fn entry(projection: Projection, code: &'static str, family: Family) -> Entry {
         Entry {
@@ -171,7 +167,6 @@ impl Projection {
             .map(|entry| entry.projection)
     }
 
-    /// The three-letter `CTYPEi` code, `TAN` for `Tan`.
     pub const fn code(self) -> &'static str {
         TABLE[self as usize].code
     }
@@ -199,8 +194,8 @@ impl Projection {
         pv
     }
 
-    /// The native latitude θ₀ of the fiducial point in degrees, whose longitude φ₀ is 0
-    /// for every projection: 90 for a zenithal one, `θ_a = PVi_1` for a conic, else 0.
+    /// The native latitude θ₀ of the fiducial point in degrees (its φ₀ is 0 for every
+    /// projection): 90 for a zenithal one, `θ_a = PVi_1` for a conic, else 0.
     pub(super) const fn reference_latitude(self, pv: &[f64; 21]) -> f64 {
         match self.family() {
             Family::Zenithal => 90.0,
@@ -209,7 +204,6 @@ impl Projection {
         }
     }
 
-    /// Validates `pv` for this projection and builds its kernel's constants from it once.
     pub(super) fn parameters(self, pv: [f64; 21]) -> Result<ProjectionParameters> {
         let degenerate = || FitsError::InvalidWcs {
             defect: WcsDefect::DegenerateProjection { projection: self },
@@ -217,15 +211,14 @@ impl Projection {
         let invalid = match self {
             // wcslib's `ceaset`: 0 < λ ≤ 1.
             Self::Cea => !(pv[1] > 0.0 && pv[1] <= 1.0),
-            // A conic's mid-latitude θ_a = `PVi_1` must be nonzero, a cone of `1/tan 0`
-            // having no apex; COE's constant (sinθ₁ + sinθ₂)/2 = sinθ_a·cosη is 0 at
-            // η = ±90° too (wcslib's `coeset`).
+            // A conic's θ_a = `PVi_1` must be nonzero, a cone of `1/tan 0` having no apex; COE's
+            // constant (sinθ₁ + sinθ₂)/2 = sinθ_a·cosη is 0 at η = ±90° too (wcslib's `coeset`).
             Self::Cop | Self::Cod | Self::Coo => pv[1] == 0.0,
             Self::Coe => pv[1] == 0.0 || angle::cosd(pv[2]) == 0.0,
             Self::Cyp => pv[2] == 0.0 || pv[1] + pv[2] == 0.0,
             Self::Hpx => !pv[1].is_finite() || pv[1] <= 0.0 || !pv[2].is_finite() || pv[2] <= 0.0,
-            // wcslib's `airset`: at θ_b = −90° the constant K is 0 and the radius has no
-            // bound to bracket its inverse.
+            // wcslib's `airset`: at θ_b = −90° the constant K is 0 and the radius has no bound
+            // to bracket its inverse.
             Self::Air => pv[1] <= -90.0,
             _ => false,
         };
@@ -298,8 +291,8 @@ impl Projection {
         Ok(value.clamp(-1.0, 1.0).libm_asin())
     }
 
-    /// The root of `value`, a difference of terms of size `scale`: a value that
-    /// rounding alone pushed below zero reads as zero.
+    /// The root of `value`, a difference of terms of size `scale`; a value that rounding alone
+    /// pushed below zero reads as zero.
     fn checked_sqrt(self, value: f64, scale: f64) -> Result<f64> {
         if !value.is_finite() || value < -UNIT_TOLERANCE * scale.abs().max(1.0) {
             return Err(self.domain_error());
@@ -308,10 +301,8 @@ impl Projection {
     }
 
     /// A deprojected point, refused unless `φ` is within `[−180°, 180°]` and `θ` within
-    /// `[−90°, 90°]` — wcslib's `prjbchk`, on by default (`bounds & 4`). A projection
-    /// images each native longitude once, so a point whose inverse lands past ±180° lies
-    /// off the map: beyond `CAR`'s edge, outside the `AIT` and `MOL` ellipses, outside a
-    /// conic's wedge.
+    /// `[−90°, 90°]` (wcslib's `prjbchk`, on by default, `bounds & 4`). A projection images
+    /// each native longitude once, so a point whose inverse lands past ±180° lies off the map.
     fn native_coordinate(self, phi: f64, theta: f64) -> Result<NativeCoordinate> {
         if !theta.is_finite()
             || !(-90.0 - DEGREE_TOLERANCE..=90.0 + DEGREE_TOLERANCE).contains(&theta)
@@ -324,8 +315,7 @@ impl Projection {
         ))
     }
 
-    /// The deprojected point at colatitude `zeta` (radians), refused unless it lies in
-    /// `[0, π]`, as [`Self::native_coordinate`] bounds θ.
+    /// The deprojected point at colatitude `zeta` (radians), refused unless in `[0, π]`.
     fn native_colatitude(self, phi: f64, zeta: f64) -> Result<NativeCoordinate> {
         const TOLERANCE: f64 = DEGREE_TOLERANCE * D2R;
         if !zeta.is_finite() || !(-TOLERANCE..=PI + TOLERANCE).contains(&zeta) {
@@ -337,8 +327,8 @@ impl Projection {
         ))
     }
 
-    /// The deprojected point at depth `sigma` = 1 − sin θ in `[0, 2]`, as SIN and SZP
-    /// solve for it: cos θ = √(σ(2 − σ)) has no cancellation next to the pole.
+    /// The deprojected point at depth `sigma` = 1 − sin θ in `[0, 2]`, as SIN and SZP solve
+    /// for it: cos θ = √(σ(2 − σ)) has no cancellation next to the pole.
     fn native_depth(self, phi: f64, sigma: f64) -> Result<NativeCoordinate> {
         debug_assert!((0.0..=2.0).contains(&sigma), "a depth: {sigma}");
         Ok(NativeCoordinate::from_sin_cos(
@@ -365,8 +355,7 @@ impl Projection {
     }
 }
 
-/// A projection's kernel, the constants its `PVi_m` parameters give, validated and
-/// built once rather than for each point.
+/// A projection's kernel: the constants its `PVi_m` parameters give, built once.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ProjectionParameters {
     projection: Projection,
@@ -394,12 +383,10 @@ impl ProjectionParameters {
         self.projection
     }
 
-    /// Project a native point to intermediate world `(x, y)` (deg).
-    ///
-    /// A point the projection has no image for is refused: behind a zenithal
-    /// projection's horizon, past a perspective projection's limb or beyond its point of
-    /// divergence, at a pole a projection sends to infinity, or past ZPN's inflection.
-    /// The bounds are wcslib's (`*s2x` with `bounds & 1`), SZP's limb excepted.
+    /// Project a native point to intermediate world `(x, y)` (deg). A point the projection has
+    /// no image for is refused: behind a zenithal horizon, past a perspective limb or point of
+    /// divergence, at a pole sent to infinity, or past ZPN's inflection. The bounds are
+    /// wcslib's (`*s2x` with `bounds & 1`), SZP's limb excepted.
     pub(super) fn project(&self, native: NativeCoordinate) -> Result<ProjectedCoordinate> {
         let projection = self.projection;
         if !native.is_finite() {
@@ -415,7 +402,6 @@ impl ProjectionParameters {
         }
     }
 
-    /// Deproject intermediate world `(x, y)` (deg) to a native point.
     pub(super) fn deproject(&self, x: f64, y: f64) -> Result<NativeCoordinate> {
         let projection = self.projection;
         match self.kernel {
@@ -441,9 +427,8 @@ struct NewtonEvaluation {
     derivative: f64,
 }
 
-/// The interval that holds a root and where its search starts: the residual is negative
-/// toward `negative` and positive toward `positive`, whichever end is the lower, and the
-/// search starts at `start`, clamped into the interval.
+/// The interval that holds a root and where its search starts: the residual is negative toward
+/// `negative` and positive toward `positive`; the search starts at `start`, clamped into it.
 #[derive(Debug, Clone, Copy)]
 struct Bracket {
     negative: f64,
@@ -451,13 +436,12 @@ struct Bracket {
     start: f64,
 }
 
-/// The root of `evaluate` in `bracket`, from its start: Newton's method on the exact
-/// derivative, kept in the bracket that each residual narrows. A step that leaves the
-/// bracket, or is not at most half the step before it, bisects the bracket instead, as
-/// Boost's `newton_raphson_iterate` does. The iteration stops when the root moves by at
-/// most four ulps or the bracket is that narrow, and errors with
-/// [`FitsError::WcsNoConvergence`] when it does not stop in 100 steps, which bisection
-/// alone would need only past 1000.
+/// The root of `evaluate` in `bracket`: Newton's method on the exact derivative, kept in the
+/// bracket each residual narrows. A step that leaves the bracket, or is not at most half the
+/// step before it, bisects instead, as Boost's `newton_raphson_iterate` does. It stops when
+/// the root moves by at most four ulps or the bracket is that narrow, and errors with
+/// [`FitsError::WcsNoConvergence`] after 100 steps, which bisection alone would need only
+/// past 1000.
 fn solve_newton(
     projection: Projection,
     bracket: Bracket,
@@ -509,13 +493,12 @@ pub(crate) mod internals {
     use crate::world_coordinates::projection::{Projection, ProjectionParameters, TABLE};
 
     impl Projection {
-        /// Every projection.
         pub(crate) fn all() -> impl Iterator<Item = Self> {
             TABLE.iter().map(|entry| entry.projection)
         }
 
-        /// The `PVi_0`, `PVi_1`, … the tests give the projection: each parameter it takes
-        /// set off its default, where it has one.
+        /// The `PVi_0`, `PVi_1`, … the tests give the projection, each parameter it takes set
+        /// off its default.
         pub(crate) const fn test_parameters(self) -> &'static [f64] {
             match self {
                 Self::Cea => &[0.0, 0.5],
@@ -530,7 +513,6 @@ pub(crate) mod internals {
             }
         }
 
-        /// The kernel of `pv` taken as given, for kernel tests that bypass validation.
         pub(super) fn raw_parameters(self, pv: [f64; 21]) -> ProjectionParameters {
             self.kernel(pv, ZpnBranch::new(&pv).unwrap_or(ZpnBranch::UNUSED))
         }

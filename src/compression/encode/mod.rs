@@ -1,10 +1,9 @@
 //! Tiled-image compression (§10.1).
 //!
-//! Tile, (quantize then) compress, and lay out the `ZIMAGE` `BINTABLE` data unit
-//! (per-tile array descriptors + a heap of compressed tile bytes). Integer images
-//! go straight through the codec ([`compress_image`]); float images are per-tile
-//! quantized to int32 with a `ZSCALE`/`ZZERO` first ([`compress_float_image`]). The
-//! per-codec work lives in the sibling codec modules.
+//! Tiles, compresses (quantizing floats first) and lays out the `ZIMAGE` `BINTABLE` data
+//! unit: per-tile array descriptors and a heap of compressed tiles. Integer images go through
+//! the codec directly ([`compress_image`]); float images are quantized per tile to int32 with
+//! a `ZSCALE`/`ZZERO` ([`compress_float_image`]).
 
 use crate::allocation;
 use crate::bintable::descriptor::{DescriptorWidth, PqDescriptor};
@@ -36,14 +35,13 @@ use crate::image_model::scaling::Scaling;
 use crate::image_model::view::Borrowed;
 use crate::keyword::Keyword;
 
-/// Tile-encode scratch, reused across the run of tiles one rayon job handles (via
-/// `map_tiles`'s `init`): the tile geometry plus the gather and codec workspaces.
+/// Tile-encode scratch, reused across the tiles one rayon job handles (via `map_tiles`'s
+/// `init`).
 #[derive(Debug, Default)]
 struct EncodeScratch {
     tile: TileScratch,
-    /// The tile's pixels widened to `i64` for integer codecs.
     ints: Vec<i64>,
-    /// The tile's pixels as `f64` (float images only; stays empty otherwise).
+    /// Float images only; empty otherwise.
     floats: Vec<f64>,
     /// A float tile's pixels as big-endian bytes.
     be: Vec<u8>,
@@ -51,9 +49,8 @@ struct EncodeScratch {
     codec: CodecScratch,
 }
 
-/// Encode an image as a tiled-compressed `BINTABLE`: its `ZIMAGE` header and its data
-/// unit, the per-tile descriptors and the heap of compressed tiles. A float image goes
-/// through [`compress_float_image`].
+/// Encodes an image as a tiled-compressed `BINTABLE`; a float image goes through
+/// [`compress_float_image`].
 pub(crate) fn compress_image(
     image: Borrowed<'_>,
     config: &CompressionConfig,
@@ -92,8 +89,8 @@ pub(crate) fn compress_image(
     let geom = TileGeometry::new(dims, tiles.as_slice());
     let ntiles = tile_count(total, &geom);
 
-    // Each descriptor's offset is the running heap length, so the cells are laid out
-    // serially after the parallel compress.
+    // Each descriptor's offset is the running heap length, so cells are laid out serially
+    // after the parallel compress.
     let cells = map_tiles(ntiles, EncodeScratch::default, |s, t| -> Result<Vec<u8>> {
         geom.tile_into(t, &mut s.tile);
         convert::gather_i64(samples, &s.tile.row_bases, s.tile.row_len, &mut s.ints);
@@ -115,18 +112,16 @@ pub(crate) fn compress_image(
     Ok(unit)
 }
 
-/// The tiles of an image of `sample_count` samples: none for an image of no samples,
-/// whose shape the grid does not count over, so a shape whose product overflows makes no
-/// tile list. Zero tiles yields an empty `NAXIS2 = 0` table, which the decoder turns back
-/// into the empty image.
+/// The tiles of an image of `sample_count` samples: none for an empty image, whose shape the
+/// grid does not count over. Zero tiles yields an empty `NAXIS2 = 0` table, which the decoder
+/// turns back into the empty image.
 fn tile_count(sample_count: usize, geom: &TileGeometry) -> usize {
     if sample_count == 0 { 0 } else { geom.ntiles() }
 }
 
-/// Lay out one `COMPRESSED_DATA` cell per tile: a descriptor for each tile, its offset
-/// the running length of the cells before it, then the cells themselves as the heap,
-/// with 64-bit `Q` descriptors once the heap or a tile's element count passes the
-/// 32-bit `P` range (§10.1.3). The container's header holds its one column.
+/// Lays out one `COMPRESSED_DATA` cell per tile: descriptors at running offsets, then the
+/// cells as the heap, with 64-bit `Q` descriptors once the heap or a tile's element count
+/// passes the 32-bit `P` range (§10.1.3).
 fn lay_out_cells(cells: Vec<Vec<u8>>, codec: TileCodec) -> Result<EncodedUnit> {
     let ntiles = cells.len();
     let heap_len = cells.iter().try_fold(0usize, |len, cell| {
@@ -175,8 +170,8 @@ fn lay_out_cells(cells: Vec<Vec<u8>>, codec: TileCodec) -> Result<EncodedUnit> {
     })
 }
 
-/// The `BINTABLE` header of a compressed image's container of `shape`, a row a tile, and
-/// a heap of `heap_len` bytes, up to its columns.
+/// The `BINTABLE` header of a compressed image's container of `shape` and a heap of
+/// `heap_len` bytes, up to its columns.
 fn container_header(shape: TableShape, heap_len: usize) -> Result<Header> {
     let mut h = Prologue {
         opening: Opening::Extension(Xtension::BinTable),
@@ -189,8 +184,7 @@ fn container_header(shape: TableShape, heap_len: usize) -> Result<Header> {
     Ok(h)
 }
 
-/// The `ZNAMEi`/`ZVALi` parameters of `codec` (§10.4.1 Table 37): the block size and
-/// pixel width of `RICE_1`, and the `SCALE` of `HCOMPRESS_1`.
+/// The `ZNAMEi`/`ZVALi` parameters of `codec` (§10.4.1 Table 37).
 fn set_codec_parameters(h: &mut Header, codec: TileCodec) -> Result<()> {
     match codec {
         TileCodec::Rice(rice::Codec { blocksize, bytepix }) => {
@@ -214,19 +208,16 @@ fn set_codec_parameters(h: &mut Header, codec: TileCodec) -> Result<()> {
     Ok(())
 }
 
-/// One encoded float tile.
 #[derive(Debug)]
 enum FloatTile {
-    /// Quantized integers in `COMPRESSED_DATA`, with the `ZSCALE`/`ZZERO` that invert
-    /// the quantization and whether a pixel was null.
+    /// Quantized integers in `COMPRESSED_DATA`, with the `ZSCALE`/`ZZERO` that invert them.
     Quantized {
         bytes: Vec<u8>,
         zscale: f64,
         zzero: f64,
         has_null: bool,
     },
-    /// A constant tile, which does not quantize, as raw gzip'd floats in the
-    /// `GZIP_COMPRESSED_DATA` fallback.
+    /// A tile that does not quantize, as raw gzip'd floats in `GZIP_COMPRESSED_DATA`.
     Raw { bytes: Vec<u8> },
 }
 
@@ -238,15 +229,13 @@ impl FloatTile {
     }
 }
 
-/// A float image to compress, and its samples typed.
 #[derive(Debug, Clone, Copy)]
 struct FloatImage<'a> {
     image: Borrowed<'a>,
     samples: FloatSamples<'a>,
 }
 
-/// Encode a float image as a tiled-compressed `BINTABLE`, losslessly or quantized as
-/// `config` selects, with descriptors as wide as its heap needs.
+/// Encodes a float image, lossless or quantized as `config` selects.
 fn compress_float_image(float: FloatImage<'_>, config: &CompressionConfig) -> Result<EncodedUnit> {
     match config.quantization.unwrap_or_default().spacing() {
         Spacing::None => compress_lossless_float_image(float, config),
@@ -343,9 +332,8 @@ struct LongestCells {
 }
 
 impl<'a> QuantizedFloatImage<'a> {
-    /// Quantize each tile to int32 with its own `ZSCALE`/`ZZERO`, then compress it with
-    /// the selected integer codec; a tile that can't be quantized (constant or all-null
-    /// data) is stored as raw gzip'd floats for `GZIP_COMPRESSED_DATA`.
+    /// Quantizes each tile to int32 with its own `ZSCALE`/`ZZERO` and compresses it with the
+    /// integer codec; a constant or all-null tile is stored as raw gzip'd floats.
     fn encode(
         FloatImage { image, samples }: FloatImage<'a>,
         config: &CompressionConfig,
@@ -441,7 +429,6 @@ impl<'a> QuantizedFloatImage<'a> {
         })
     }
 
-    /// The longest cell of the quantized tiles and of the raw ones.
     fn longest_cells(&self) -> LongestCells {
         self.tiles
             .iter()
@@ -457,16 +444,13 @@ impl<'a> QuantizedFloatImage<'a> {
             })
     }
 
-    /// The narrowest descriptors that address this heap (§10.1.3).
     fn addressing(&self) -> Result<DescriptorWidth> {
         let longest = self.longest_cells();
         let longest = longest.quantized.max(longest.raw);
         Ok(DescriptorWidth::addressing(self.heap_len()?, longest))
     }
 
-    /// Lay out the container with `width` descriptors: for each tile the
-    /// `COMPRESSED_DATA` and `GZIP_COMPRESSED_DATA` descriptors and the `ZSCALE`/`ZZERO`
-    /// doubles, then the tiles as the heap.
+    /// Lays out the container with `width` descriptors, then the tiles as the heap.
     fn lay_out(self, width: DescriptorWidth) -> Result<EncodedUnit> {
         let heap_len = self.heap_len()?;
         let LongestCells {
@@ -559,12 +543,11 @@ impl<'a> QuantizedFloatImage<'a> {
     }
 }
 
-/// Resolve the tile shape for an image: an empty `tile_shape` defaults to row-tiling
-/// (the first axis whole, the rest 1), or for `HCOMPRESS_1` to cfitsio's default (see
-/// [`hcompress_default_rows`]); a non-empty one is used as given and must match the image
-/// rank, else [`FitsError::RankMismatch`], and have no zero side. An
-/// `HCOMPRESS_1` tiling with a side of its plane under 4 pixels, the last tile's
-/// included, is refused rather than adjusted; an axis of extent 1 lies outside the plane.
+/// Resolves the tile shape: an empty `tile_shape` defaults to row-tiling (first axis whole,
+/// the rest 1), or for `HCOMPRESS_1` to cfitsio's default (see [`hcompress_default_rows`]). A
+/// non-empty one must match the image rank, else [`FitsError::RankMismatch`], and have no
+/// zero side. An `HCOMPRESS_1` tiling with a plane side under 4 pixels, the last tile's
+/// included, is refused; an axis of extent 1 lies outside the plane.
 fn resolve_tile_shape(
     dims: &[usize],
     tile_shape: &[usize],
@@ -638,8 +621,8 @@ pub(super) const fn hcompress_default_rows(rows: usize) -> usize {
     17
 }
 
-/// Append the `ZIMAGE`/`ZCMPTYPE`/`ZBITPIX`/`ZNAXIS` keywords plus the per-axis
-/// `ZNAXISn`/`ZTILEn` series, shared by the integer and float `ZIMAGE` headers.
+/// Appends the `ZIMAGE`, `ZCMPTYPE`, `ZBITPIX`, `ZNAXIS` and per-axis `ZNAXISn`/`ZTILEn`
+/// keywords, shared by the integer and float headers.
 fn set_zimage_axes(
     h: &mut Header,
     cmptype: &str,

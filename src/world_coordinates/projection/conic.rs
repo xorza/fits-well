@@ -19,8 +19,8 @@ pub(super) enum ConicKind {
     Coo,
 }
 
-/// A conic projection's kernel: the cone constant `C`, the offset `Y₀` of its apex, and
-/// what each radius formula takes from `θ_a` and `η`.
+/// A conic projection's kernel: the cone constant `C`, the apex offset `Y₀`, and the radius
+/// formula's inputs from `θ_a` and `η`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Conic {
     kind: ConicKind,
@@ -123,7 +123,6 @@ impl Conic {
         projection.native_coordinate(phi, self.theta(projection, r)?)
     }
 
-    /// The radius `R_θ` (deg) of a native latitude `θ` (deg).
     fn radius(self, projection: Projection, theta: f64) -> Result<f64> {
         let theta_radians = theta * D2R;
         let radius = match self.kind {

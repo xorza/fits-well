@@ -23,7 +23,6 @@ pub(super) struct FloatKeywords<'a> {
     zzero: Option<f64>,
 }
 
-/// A `ZQUANTIZ` value.
 #[derive(Debug, Clone, PartialEq)]
 enum Quantiz<'a> {
     /// `'NONE'`: the floats are stored losslessly.

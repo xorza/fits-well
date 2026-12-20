@@ -10,30 +10,25 @@ use crate::header_model::record_name::RecordName;
 use crate::header_model::value::Value;
 use crate::keyword::Keyword;
 
-/// One header record (§4.1), owned: what a header holds, in order, and what the ordered
-/// removals return.
+/// One header record (§4.1), owned: what a header holds and what removals return.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Record {
-    /// `KEYWORD = value [/ comment]`, with its inline comment.
     Valued {
         keyword: Keyword,
         value: Value,
-        /// Trailing blanks are not significant and are stripped.
         comment: Option<String>,
     },
-    /// A record without a value indicator: its name and its free text, whose leading
-    /// blanks are content and trailing ones are stripped.
+    /// A record without a value indicator: its name and free text, whose leading blanks are
+    /// content.
     Commentary {
         name: CommentaryName,
         text: Option<String>,
     },
-    /// `HIERARCH name = value [/ comment]` (ESO convention), with its inline comment.
     Hierarch {
         name: HierarchName,
         value: Value,
         comment: Option<String>,
     },
-    /// A record that did not parse: its name when it has one, its 80 bytes, and why.
     Malformed {
         name: Option<RecordName>,
         raw: Box<[u8; CARD_SIZE]>,
@@ -41,29 +36,24 @@ pub enum Record {
     },
 }
 
-/// One header record, borrowed, as [`Header::iter`](crate::header::Header::iter) yields
-/// it.
+/// One header record, borrowed, as [`Header::iter`](crate::header::Header::iter) yields it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum RecordView<'a> {
-    /// `KEYWORD = value [/ comment]`, with its inline comment.
     Valued {
         keyword: Keyword,
         value: &'a Value,
         comment: Option<&'a str>,
     },
-    /// `COMMENT`, `HISTORY`, the blank keyword, or any other record without a value
-    /// indicator: its name and its free text.
+    /// `COMMENT`, `HISTORY`, the blank keyword or any other record without a value indicator.
     Commentary {
         name: CommentaryName,
         text: Option<&'a str>,
     },
-    /// `HIERARCH name = value [/ comment]` (ESO convention), with its inline comment.
     Hierarch {
         name: &'a HierarchName,
         value: &'a Value,
         comment: Option<&'a str>,
     },
-    /// A record that did not parse: its name when it has one, its 80 bytes, and why.
     Malformed {
         name: Option<&'a RecordName>,
         raw: &'a [u8; CARD_SIZE],
@@ -72,7 +62,6 @@ pub enum RecordView<'a> {
 }
 
 impl Record {
-    /// This record, borrowed.
     pub fn view(&self) -> RecordView<'_> {
         match self {
             Self::Valued {
@@ -148,8 +137,8 @@ impl Record {
         }
     }
 
-    /// A commentary record carrying free text, its trailing blanks stripped as a parse
-    /// strips them; an empty `text` is a physically blank record.
+    /// A commentary record carrying free text with trailing blanks stripped; an empty `text` is
+    /// a blank record.
     pub(crate) fn commentary(name: CommentaryName, text: &str) -> Self {
         let text = text.trim_end_matches(' ');
         Self::Commentary {
@@ -158,8 +147,8 @@ impl Record {
         }
     }
 
-    /// The keyword the header's keyword index finds this record by: a valued record's,
-    /// or a malformed record's that has one, whose lookup then fails.
+    /// The keyword the header's keyword index finds this record by: a valued record's, or a
+    /// malformed one's.
     pub(crate) const fn keyword(&self) -> Option<Keyword> {
         match self {
             Self::Valued { keyword, .. }
@@ -171,8 +160,8 @@ impl Record {
         }
     }
 
-    /// The name the header's `HIERARCH` index finds this record by: a `HIERARCH`
-    /// record's, or a malformed record's that has one, whose lookup then fails.
+    /// The name the header's `HIERARCH` index finds this record by: a `HIERARCH` record's, or a
+    /// malformed one's.
     pub(crate) const fn hierarch_name(&self) -> Option<&HierarchName> {
         match self {
             Self::Hierarch { name, .. }
@@ -184,9 +173,9 @@ impl Record {
         }
     }
 
-    /// Whether `name` names this record: a keyword a valued record, or a commentary
-    /// record of its text; a `HIERARCH` name a `HIERARCH` record; a commentary name a
-    /// commentary record. A malformed record answers to the name it has.
+    /// Whether `name` names this record: a keyword a valued record, or a commentary record of
+    /// its text; a `HIERARCH` name a `HIERARCH` record; a commentary name a commentary record.
+    /// A malformed record answers to the name it has.
     pub(crate) fn is_named(&self, name: &RecordName) -> bool {
         match name {
             RecordName::Keyword(keyword) => {
@@ -200,7 +189,6 @@ impl Record {
         }
     }
 
-    /// A commentary record's name, or a malformed record's that is one.
     const fn commentary_name(&self) -> Option<CommentaryName> {
         match self {
             Self::Commentary { name, .. }
@@ -227,7 +215,6 @@ impl Record {
         }
     }
 
-    /// The inline `/`-comment of a valued or `HIERARCH` record.
     pub(crate) fn comment(&self) -> Option<&str> {
         match self {
             Self::Valued { comment, .. } | Self::Hierarch { comment, .. } => comment.as_deref(),
@@ -237,8 +224,6 @@ impl Record {
 }
 
 impl RecordView<'_> {
-    /// The keyword the record is named by: a valued record's, or a malformed record's
-    /// that has one.
     pub const fn keyword(self) -> Option<Keyword> {
         match self {
             Self::Valued { keyword, .. } => Some(keyword),
@@ -250,7 +235,6 @@ impl RecordView<'_> {
         }
     }
 
-    /// The record's name; `None` for a malformed record whose name is none.
     pub fn name(self) -> Option<RecordName> {
         match self {
             Self::Valued { keyword, .. } => Some(RecordName::Keyword(keyword)),

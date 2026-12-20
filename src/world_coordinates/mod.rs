@@ -60,15 +60,12 @@ mod table_wcs;
 pub(crate) mod tabular;
 mod world_unit;
 
-/// Public celestial-pair metadata for a parsed WCS.
+/// Celestial-pair metadata of a parsed WCS.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CelestialProjection {
-    /// Zero-based longitude axis.
     pub longitude_axis: usize,
-    /// Zero-based latitude axis.
     pub latitude_axis: usize,
     pub projection: Projection,
-    /// The native-to-celestial rotation.
     pub pole: CelestialPole,
 }
 
@@ -76,57 +73,45 @@ pub struct CelestialProjection {
 #[derive(Debug, Clone, Copy)]
 pub struct Description<'a> {
     pub axes: &'a [AxisDescription],
-    /// The resolved `RADESYSa`/`EQUINOXa` metadata when applicable.
+    /// The resolved `RADESYSa`/`EQUINOXa` metadata, when applicable.
     pub celestial_frame: Option<&'a CelestialFrame>,
-    /// Resolved celestial axes, projection, and native pole.
     pub celestial_projection: Option<CelestialProjection>,
-    /// Zero-based axes whose non-linear transform is not evaluated.
     pub unsupported_axes: &'a [usize],
-    /// The distortion the transform applies, if any.
     pub distortion: Option<Distortion>,
 }
 
 /// One axis's world coordinate, from [`Wcs::axis_world`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct AxisWorld<'a> {
-    /// The unit of `value`, as [`Wcs::world_unit`] gives it.
     pub unit: &'a str,
     pub value: f64,
 }
 
-/// A parsed world coordinate system for one (optionally alternate) axis set.
 #[derive(Debug, Clone)]
 pub struct Wcs {
     axes: Vec<AxisDescription>,
     plans: Vec<AxisPlan>,
-    /// The linear layer `(pixel − CRPIX) → intermediate world coordinate`, and its
-    /// inverse.
+    /// The linear layer `(pixel − CRPIX) → intermediate world coordinate`, and its inverse.
     linear: LinearTransform,
-    /// The celestial axes, projection, and pole when a celestial pair is present;
     /// `None` for an all-linear system.
     celestial: Option<CelestialTransform>,
     celestial_frame: Option<CelestialFrame>,
     tabular: Vec<tabular::TabularTransform>,
-    /// Axes (0-based) whose non-linear transform is not evaluated — an unsupported
-    /// celestial projection or convention, or another non-linear coordinate
-    /// algorithm (§8.3/§8.4). Complete transforms reject these axes.
+    /// Axes (0-based) whose non-linear transform is not evaluated: an unsupported celestial
+    /// projection or convention, or another non-linear algorithm (§8.3/§8.4). Complete
+    /// transforms reject these axes.
     unsupported_axes: Vec<usize>,
-    /// The description as the header declared it, which `write_into` writes back.
     declared: Declared,
 }
 
-/// Where the spectral reference frame of each image axis comes from.
 #[derive(Debug)]
 enum SpectralFrames {
-    /// The header's own keywords, one frame for every spectral axis.
     Header,
-    /// Each axis's frame as a binary table's columns stated it, one entry per axis.
     Columns(Vec<Option<SpectralFrame>>),
 }
 
 impl Wcs {
-    /// Parse the description `alt` selects from `header`: `None` for the primary one,
-    /// `'A'` to `'Z'` for an alternate.
+    /// Parse the description `alt` selects from `header`: `None` is the primary one.
     pub fn from_header(
         header: &Header,
         alt: impl TryInto<Alternate, Error: Into<FitsError>>,
@@ -202,9 +187,8 @@ impl Wcs {
                 resolved_tabular_axes[axis] = true;
             }
         }
-        // Each axis's `CUNITia` factor, applied to its `CRVAL` and to its whole matrix
-        // row: the projection math runs in degrees and the spectral algorithms in their
-        // Table-25 default units, so the two must scale together (§8.2).
+        // Each axis's `CUNITia` factor scales its `CRVAL` and matrix row: projection math runs
+        // in degrees and spectral algorithms in their Table-25 default units (§8.2).
         let mut axis_scales = vec![1.0; naxis];
         let mut crval = declared_crval.clone();
         let mut plans = Vec::with_capacity(naxis);
@@ -212,10 +196,9 @@ impl Wcs {
         for axis in 0..naxis {
             let parsed_ctype = ctypes[axis];
             let tabular_axis = parsed_ctype.algorithm == Some("TAB");
-            // A `-TAB` axis whose coordinate array was resolved from its BINTABLE is
-            // evaluated by the tabular transform, so its own algorithm is never
-            // consulted — and never counts as unsupported. Its coordinates come out in
-            // the unit the table's were scaled to.
+            // A `-TAB` axis resolved from its BINTABLE is evaluated by the tabular transform,
+            // so its own algorithm is never consulted and it never counts as unsupported. Its
+            // coordinates come out in the unit the table's were scaled to.
             if tabular_axis && resolved_tabular_axes[axis] {
                 plans.push(AxisPlan {
                     kind: AxisKind::Tabular,
@@ -224,8 +207,8 @@ impl Wcs {
                 });
                 continue;
             }
-            // A celestial name with no algorithm code (`'RA'`, `'DEC'`) names no
-            // projection: wcslib reads it as a linear axis about its `CRVAL`.
+            // A celestial name with no algorithm code (`'RA'`, `'DEC'`) is a linear axis about
+            // its `CRVAL`, as wcslib reads it.
             let celestial =
                 parsed_ctype.celestial_axis().is_some() && parsed_ctype.algorithm.is_some();
             let kind = if tabular_axis {
@@ -236,8 +219,8 @@ impl Wcs {
                 AxisKind::Other
             };
             if celestial {
-                // A projection this crate does not evaluate, or an axis with no partner
-                // of its own system, has no transform.
+                // A projection this crate does not evaluate, or an axis with no partner of its
+                // own system, has no transform.
                 let unpaired = !celestial_pair.is_some_and(|pair| pair.contains(axis));
                 if unpaired
                     || parsed_ctype.algorithm.is_some() && parsed_ctype.projection().is_none()
@@ -284,17 +267,17 @@ impl Wcs {
                 world_unit: spec.unit.unit,
             });
         }
-        // SIP comes from its keywords, with or without the `-SIP` code, as wcslib and
-        // astropy read it; its keywords carry no alternate letter, and a `-TPV` code
-        // drops them, as astropy does (`wcs.py`, `_read_sip_kw`, `_fix_pre2012`).
+        // SIP comes from its keywords, with or without the `-SIP` code, as wcslib and astropy
+        // read it; they carry no alternate letter, and a `-TPV` code drops them, as astropy
+        // does (`wcs.py`, `_read_sip_kw`, `_fix_pre2012`).
         let code = celestial_axes.and_then(|axes| axes.distortion);
         let sip = if alt == Alternate::PRIMARY && code != Some(Distortion::Tpv) {
             Sip::from_header(header)?
         } else {
             None
         };
-        // A `-SIP` code names a distortion an alternate description has no keywords for,
-        // so it is refused rather than evaluated as the plain projection.
+        // A `-SIP` code on an alternate description has no keywords to name, so it is refused
+        // rather than evaluated as the plain projection.
         if code == Some(Distortion::Sip) && alt != Alternate::PRIMARY {
             return Err(FitsError::ConflictingWcsKeywords {
                 conflict: WcsConflict::SipAlternate,
@@ -358,10 +341,9 @@ impl Wcs {
         })
     }
 
-    /// The WCS of the part of the image `region` selects, its ranges' starts subtracted
-    /// from `CRPIX`: the `Region` the image read takes, so one value crops the image and
-    /// its WCS. `Region::All` gives this WCS. Errors as [`Wcs::write_into`], and with
-    /// `RankMismatch` for a region of another rank.
+    /// The WCS of the part of the image `region` selects, its ranges' starts subtracted from
+    /// `CRPIX`, so one `Region` crops the image and its WCS. Errors as [`Wcs::write_into`],
+    /// and with `RankMismatch` for a region of another rank.
     pub fn crop(&self, region: Region<'_>) -> Result<Self> {
         let Region::Section(ranges) = region else {
             return Ok(self.clone());
@@ -383,15 +365,14 @@ impl Wcs {
         })
     }
 
-    /// The WCS of the image binned by `factors`, one per pixel axis, each block of
-    /// `b` pixels one pixel. On axis `j`, `CRPIX` becomes `(CRPIX − 0.5)/b + 0.5`, the
-    /// centre of the first block, as astropy's `slice` with a step gives it, and column
-    /// `j` of `PC` is multiplied by `b`, as a bin scales a pixel axis. With factors `b₁`
+    /// The WCS of the image binned by `factors`, one per pixel axis. On axis `j`, `CRPIX`
+    /// becomes `(CRPIX − 0.5)/b + 0.5`, the centre of the first block, as astropy's `slice`
+    /// with a step gives it, and column `j` of `PC` is multiplied by `b`. With factors `b₁`
     /// and `b₂` on the SIP axes, `A_p_q` becomes `A_p_q·b₁^p·b₂^q/b₁` and `B_p_q`
     /// `B_p_q·b₁^p·b₂^q/b₂`, as the offsets from `CRPIX` scale by `b` and the focal-plane
-    /// offset is divided by `b` again; `AP` and `BP` scale alike, and TPV, after the
-    /// matrix, stays. Errors as [`Wcs::write_into`], and with `RankMismatch` for
-    /// factors of another count.
+    /// offset is divided by `b` again; `AP` and `BP` scale alike, and TPV, after the matrix,
+    /// stays. Errors as [`Wcs::write_into`], and with `RankMismatch` for factors of another
+    /// count.
     ///
     /// # Panics
     ///
@@ -443,7 +424,6 @@ impl Wcs {
         })
     }
 
-    /// The WCS `edit` makes of this one's primary-form header.
     fn derive(&self, edit: impl FnOnce(&mut Header) -> Result<()>) -> Result<Self> {
         let mut header = Header::new();
         self.write_into(&mut header, None)?;
@@ -451,17 +431,12 @@ impl Wcs {
         Self::from_header(&header, None)
     }
 
-    /// Write this description into `header` as its description `alt` (`None` for the
-    /// primary one), in the image-axis form of §8.2 and wcslib's layout, as `from_header`
-    /// reads it, whatever form it was read from: a description from
-    /// [`Wcs::from_pixel_list`] or [`Wcs::from_array_column`] is written with image
-    /// keywords too. First every record of that description is
-    /// removed, so no `CD` stays beside the `PC` written; then `WCSAXES`, `CRPIX`, `PCi_j`,
-    /// `CDELT`, `CUNIT`, `CTYPE`, `CRVAL`, the pole, frame and spectral keywords and
-    /// `PVi_m` as they were read, and the SIP terms. [`Wcs::from_header`] of the result
-    /// gives back this transform. A `-TAB` axis is `UnsupportedWcsTransform`, as its
-    /// arrays live in another HDU; SIP as an alternate is `ConflictingWcsKeywords`, as its
-    /// keywords have no alternate form.
+    /// Write this description into `header` as its description `alt` (`None` for the primary
+    /// one), in the image-axis form of §8.2 and wcslib's layout, whatever form it was read
+    /// from. Every record of that description is removed first, so no `CD` stays beside the
+    /// `PC` written; [`Wcs::from_header`] of the result gives back this transform. A `-TAB`
+    /// axis is `UnsupportedWcsTransform`, as its arrays live in another HDU; SIP as an
+    /// alternate is `ConflictingWcsKeywords`, as its keywords have no alternate form.
     pub fn write_into(
         &self,
         header: &mut Header,
@@ -477,8 +452,7 @@ impl Wcs {
             .write(header, Alternate::of(alt)?, &self.axes, self.linear.sip())
     }
 
-    /// Borrow the parsed axis descriptions and unsupported-axis flags without exposing
-    /// the transform's invariant-bearing owned state for mutation.
+    /// Borrow the parsed axis descriptions and unsupported-axis flags.
     pub fn description(&self) -> Description<'_> {
         Description {
             axes: &self.axes,
@@ -497,7 +471,6 @@ impl Wcs {
         }
     }
 
-    /// The distortion the transform applies: SIP before the matrix, or TPV after it.
     fn distortion(&self) -> Option<Distortion> {
         if self.linear.sip().is_some() {
             Some(Distortion::Sip)
@@ -510,9 +483,9 @@ impl Wcs {
     }
 
     /// The unit the world coordinates of the zero-based `axis` come out in: degrees for a
-    /// celestial axis, the Table-25 default unit for a spectral one, also where a table
-    /// holds its coordinates, and the declared `CUNITi` for any other. Errors with
-    /// [`FitsError::IndexOutOfBounds`] past the last axis.
+    /// celestial axis, the Table-25 default unit for a spectral one (also from a table), and
+    /// the declared `CUNITi` for any other. Errors with [`FitsError::IndexOutOfBounds`] past
+    /// the last axis.
     pub fn world_unit(&self, axis: usize) -> Result<&str> {
         let (Some(plan), Some(declared)) = (self.plans.get(axis), self.axes.get(axis)) else {
             return Err(FitsError::IndexOutOfBounds {
@@ -524,9 +497,9 @@ impl Wcs {
         Ok(plan.world_unit.unwrap_or(&declared.cunit))
     }
 
-    /// The world coordinate of the zero-based `axis` at `pixel`, with the unit it is in.
-    /// Only that axis is evaluated, with its celestial pair or its coordinate table, so a
-    /// transform another axis lacks does not stop it. A time axis's value goes on to
+    /// The world coordinate of the zero-based `axis` at `pixel`, with its unit. Only that axis
+    /// is evaluated, with its celestial pair or coordinate table, so a transform another axis
+    /// lacks does not stop it. A time axis's value goes on to
     /// [`time::Axis::mjd`](crate::time::Axis::mjd).
     pub fn axis_world(&self, axis: usize, pixel: &[f64]) -> Result<AxisWorld<'_>> {
         let unit = self.world_unit(axis)?;
@@ -557,12 +530,11 @@ impl Wcs {
         Ok(AxisWorld { unit, value })
     }
 
-    /// Build a WCS for a binary-table **pixel list** (event list, §8.5, Table 22):
-    /// `columns` lists the 1-based table column numbers forming the coordinate axes
-    /// in order. Reads both the primary and shortened alternate column-indexed
-    /// families, both matrix/parameter spellings (`TPC`/`TP`, `TCD`/`TC`,
-    /// `TPV`/`TV`), and the longitude column's `LONPna`/`LATPna` pole keywords,
-    /// then evaluates them through the same pipeline as image WCS.
+    /// Build a WCS for a binary-table **pixel list** (event list, §8.5, Table 22): `columns`
+    /// lists the 1-based table column numbers forming the coordinate axes in order. Reads the
+    /// primary and shortened alternate column-indexed families, both matrix/parameter
+    /// spellings (`TPC`/`TP`, `TCD`/`TC`, `TPV`/`TV`), and the longitude column's
+    /// `LONPna`/`LATPna` pole keywords.
     pub fn from_pixel_list(
         header: &Header,
         columns: &[usize],
@@ -582,7 +554,7 @@ impl Wcs {
             })
             .collect::<Result<Vec<_>>>()?;
         // Each axis is its own column, so the pole and frame keywords are those of the
-        // celestial columns — and mean nothing until a longitude/latitude pair exists.
+        // celestial columns, and mean nothing until a longitude/latitude pair exists.
         let ctypes: Vec<Ctype<'_>> = ctype.iter().map(|value| Ctype::parse(value)).collect();
         if let Some(pair) = CelestialAxisPair::find(&ctypes) {
             let celestial_columns = [columns[pair.longitude], columns[pair.latitude]];
@@ -596,12 +568,11 @@ impl Wcs {
         )
     }
 
-    /// Build a WCS for an image stored in a binary-table **vector cell** (§8,
-    /// Table 22): `column` is the 1-based table column whose cells hold a
-    /// multidimensional array. Reads the primary and shortened alternate
-    /// axis-and-column-indexed families, `ijPCna`/`ijCDna`, `iPVn_ma`/`iVn_ma`,
-    /// and `LONPna`/`LATPna`, where `i`/`j` are array axes and `n` is the column.
-    /// The rank is taken from `WCAXna`, else inferred through the same resolver.
+    /// Build a WCS for an image stored in a binary-table **vector cell** (§8, Table 22):
+    /// `column` is the 1-based table column whose cells hold a multidimensional array. Reads
+    /// the primary and shortened alternate axis-and-column-indexed families,
+    /// `ijPCna`/`ijCDna`, `iPVn_ma`/`iVn_ma` and `LONPna`/`LATPna`, where `i`/`j` are array
+    /// axes and `n` is the column. The rank comes from `WCAXna`, else the same resolver.
     pub fn from_array_column(
         header: &Header,
         column: usize,
@@ -615,8 +586,8 @@ impl Wcs {
         let table = TableWcs::array_column(alt, naxis, column);
         let translated = table.translate(header)?;
         let mut h = translated.header;
-        // Every axis lives in one column, so that column's pole and frame keywords
-        // apply whichever axes turn out to be celestial.
+        // Every axis lives in one column, so that column's pole and frame keywords apply
+        // whichever axes turn out to be celestial.
         table.copy_celestial_keywords(header, &mut h, &[column])?;
         Self::from_header_with_context(
             &h,
@@ -626,10 +597,10 @@ impl Wcs {
         )
     }
 
-    /// Write the complete world coordinate of the 1-based `pixel` coordinate to `world`,
-    /// one value per axis. Celestial axes give `(α, δ)` in degrees, nonlinear spectral
-    /// axes their Table-25 default units, and other axes their declared units. A point
-    /// makes no allocation unless an axis is `-TAB`.
+    /// Write the complete world coordinate of the 1-based `pixel` to `world`, one value per
+    /// axis. Celestial axes give `(α, δ)` in degrees, nonlinear spectral axes their Table-25
+    /// default units, other axes their declared units. A point allocates unless an axis is
+    /// `-TAB`.
     ///
     /// # Errors
     ///
@@ -678,7 +649,6 @@ impl Wcs {
         self.linear.pixel(pixel)
     }
 
-    /// Refuse a `point` that does not hold one value per axis.
     const fn require_point(&self, point: &[f64]) -> Result<()> {
         let naxis = self.axes.len();
         if point.len() != naxis {
@@ -691,8 +661,8 @@ impl Wcs {
         Ok(())
     }
 
-    /// The number of WCS axes an image header declares: `WCSAXESa`, else the larger
-    /// of `NAXIS` and the highest axis any WCS keyword names.
+    /// The number of WCS axes an image header declares: `WCSAXESa`, else the larger of
+    /// `NAXIS` and the highest axis any WCS keyword names.
     pub(crate) fn image_axis_count(header: &Header, alt: Alternate) -> Result<usize> {
         let value = if let Some(axis_count) =
             header_read::integer(header, Keyword::fitting(format_args!("WCSAXES{alt}")))?
@@ -725,7 +695,6 @@ impl Wcs {
     }
 }
 
-/// The root and powers of a SIP term `A_p_q`, `B_p_q`, `AP_p_q` or `BP_p_q`.
 fn sip_term(name: &str) -> Option<(&str, i32, i32)> {
     let (root, rest) = name.split_once('_')?;
     if !matches!(root, "A" | "B" | "AP" | "BP") {
@@ -750,9 +719,8 @@ fn has_scamp_terms(header: &Header, alt: Alternate, axes: ProjectedCelestialAxes
     })
 }
 
-/// Golden pixel→world sets from `astropy.wcs` for the shared fixtures, and the
-/// assertion over them — used by the test modules of the layers a transform is
-/// assembled from, not just by [`Wcs`]'s own.
+/// Golden pixel→world sets from `astropy.wcs` for the shared fixtures, and the assertion over
+/// them, used by the test modules of the layers a transform is assembled from.
 #[cfg(test)]
 pub(crate) mod internals {
     use crate::fits_error::Result;
@@ -762,14 +730,14 @@ pub(crate) mod internals {
     use crate::world_coordinates::Wcs;
     use crate::world_coordinates::angle::DEGREE_TOLERANCE;
 
-    /// [`Wcs::pixel_to_world`] into a new `Vec`, for the tests that compare whole points.
+    /// [`Wcs::pixel_to_world`] into a new `Vec`, for tests that compare whole points.
     pub(crate) fn to_world(wcs: &Wcs, pixel: &[f64]) -> Result<Vec<f64>> {
         let mut world = vec![0.0; wcs.axes.len()];
         wcs.pixel_to_world(pixel, &mut world)?;
         Ok(world)
     }
 
-    /// [`Wcs::world_to_pixel`] into a new `Vec`, for the tests that compare whole points.
+    /// [`Wcs::world_to_pixel`] into a new `Vec`, for tests that compare whole points.
     pub(crate) fn to_pixel(wcs: &Wcs, world: &[f64]) -> Result<Vec<f64>> {
         let mut pixel = vec![0.0; wcs.axes.len()];
         wcs.world_to_pixel(world, &mut pixel)?;

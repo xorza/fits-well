@@ -266,7 +266,6 @@ struct SplitSecond {
     fraction: f64,
 }
 
-/// True if `s` is non-empty and all ASCII digits.
 fn all_digits(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
@@ -296,8 +295,7 @@ const fn days_in_month(year: i64, month: u32) -> u32 {
     }
 }
 
-/// Julian Day Number at noon of a proleptic-Gregorian calendar date (the standard
-/// integer formula).
+/// Julian Day Number at noon of a proleptic-Gregorian date.
 const fn gregorian_to_jdn(year: i64, month: i64, day: i64) -> i64 {
     let a = (14 - month).div_euclid(12);
     let y = year + 4800 - a;

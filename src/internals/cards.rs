@@ -7,14 +7,12 @@ use crate::checksum::checksum_report::{ChecksumReport, ChecksumStatus};
 use crate::header_model::value::Value;
 use crate::header_model::{Header, Signing, Space, keywords};
 
-/// The report of an HDU whose `DATASUM` and `CHECKSUM` both verify.
 pub(crate) const VALID: ChecksumReport = report(ChecksumStatus::Valid, ChecksumStatus::Valid);
 
 pub(crate) const fn report(datasum: ChecksumStatus, checksum: ChecksumStatus) -> ChecksumReport {
     ChecksumReport { datasum, checksum }
 }
 
-/// One record: `text` left-justified in 80 blank-filled columns.
 pub(crate) fn card_bytes(text: &str) -> [u8; CARD_SIZE] {
     assert!(text.len() <= CARD_SIZE, "{text:?} is longer than a card");
     let mut card = [b' '; CARD_SIZE];
@@ -22,21 +20,17 @@ pub(crate) fn card_bytes(text: &str) -> [u8; CARD_SIZE] {
     card
 }
 
-/// The records of `lines`, in order.
 pub(crate) fn records(lines: &[&str]) -> Vec<u8> {
     lines.iter().flat_map(|line| card_bytes(line)).collect()
 }
 
-/// The header `lines` and an appended `END` record parse to.
 pub(crate) fn from_card_lines(lines: &[&str]) -> Header {
     let mut bytes = records(lines);
     bytes.extend_from_slice(&card_bytes("END"));
     Header::parse(&bytes).unwrap()
 }
 
-/// The mandatory records (§4.4.1): `SIMPLE = T` of a primary or the extension's
-/// `XTENSION`, `BITPIX`, `NAXIS` and one `NAXISn` for each of `axes`, and for an extension
-/// `PCOUNT = 0` and `GCOUNT = 1`.
+/// The mandatory records (§4.4.1) of a primary or extension for `axes`.
 pub(crate) fn structural(xtension: Option<&str>, bitpix: i64, axes: &[i64]) -> Header {
     let mut header = Header::new();
     match xtension {
@@ -72,7 +66,6 @@ pub(crate) fn assert_cards(header: &Header, cards: &[(&str, Value)]) {
     }
 }
 
-/// Assert that `header` holds none of `keywords`.
 #[track_caller]
 pub(crate) fn assert_absent(header: &Header, keywords: &[&str]) {
     for keyword in keywords {
@@ -91,7 +84,6 @@ pub(crate) fn fits_file(cards: &[&str], data: &[u8]) -> Vec<u8> {
     file
 }
 
-/// The records `header` renders to, with no checksum and no spare record.
 pub(crate) fn rendered(header: &Header) -> Vec<u8> {
     let mut bytes = Vec::new();
     header
@@ -100,7 +92,6 @@ pub(crate) fn rendered(header: &Header) -> Vec<u8> {
     bytes
 }
 
-/// The records of rendered `bytes` as text, trailing blanks dropped.
 pub(crate) fn record_lines(bytes: &[u8]) -> impl Iterator<Item = &str> {
     bytes
         .as_chunks::<CARD_SIZE>()
@@ -126,18 +117,16 @@ pub(crate) fn card_index(bytes: &[u8], keyword: &str) -> usize {
         .unwrap_or_else(|| panic!("no {keyword} record"))
 }
 
-/// The fixed-format value field of a record, columns 11 to 30 (§4.2.1).
 const VALUE_COLUMNS: Range<usize> = 10..30;
 
-/// The bytes of rendered `bytes` that the value field of the first record named
-/// `keyword` takes.
+/// The bytes of rendered `bytes` that the value field of the first record named `keyword` takes.
 pub(crate) fn value_field(bytes: &[u8], keyword: &str) -> Range<usize> {
     let at = card_index(bytes, keyword) * CARD_SIZE;
     at + VALUE_COLUMNS.start..at + VALUE_COLUMNS.end
 }
 
-/// The bytes of rendered `bytes` that `len` characters of the string value of the first
-/// record named `keyword` take, inside its opening quote in column 11.
+/// The bytes of rendered `bytes` that `len` characters of the first `keyword` record's string
+/// value take, inside its opening quote in column 11.
 pub(crate) fn quoted_field(bytes: &[u8], keyword: &str, len: usize) -> Range<usize> {
     let at = card_index(bytes, keyword) * CARD_SIZE + VALUE_COLUMNS.start + 1;
     at..at + len

@@ -84,7 +84,6 @@ impl<S: Source> DataSource<S> {
         self.source
     }
 
-    /// Fill `out` with the bytes at `offset` — see [`Source::read_into`].
     pub(crate) fn read_into(&mut self, offset: u64, out: &mut [u8]) -> Result<()> {
         self.source.read_into(offset, out)
     }
@@ -127,7 +126,6 @@ impl<S: Source> DataSource<S> {
         Ok(())
     }
 
-    /// The `len` bytes at `offset`, borrowed — see [`Source::slice`].
     pub(crate) fn slice(&mut self, offset: u64, len: usize) -> Result<&[u8]> {
         self.source.slice(offset, len, &mut self.scratch)
     }
@@ -168,10 +166,10 @@ impl<S: Source> DataSource<S> {
         TableView::new(schema, self.slice(hdu.data_offset, len)?)
     }
 
-    /// The tiles of the table `read` names that its rows touch, decoded into `buffer` with
-    /// the heap arrays they reference, of the columns it selects. A tile's arrays have
-    /// descriptors that address the whole container heap, and a read of every tile reads
-    /// the whole container: then the container is read whole, else only the touched tiles.
+    /// The tiles of the table `read` names that its rows touch, decoded into `buffer` with the
+    /// heap arrays they reference, of the columns it selects. A tile's arrays address the whole
+    /// container heap, so a read of every tile reads the whole container, else only the touched
+    /// tiles.
     #[cfg(feature = "compression")]
     pub(crate) fn decode(&mut self, read: TiledRead<'_>, buffer: Vec<u8>) -> Result<DecodedRows> {
         let TiledRead {
@@ -222,13 +220,12 @@ impl<S: Source> DataSource<S> {
         Ok(&held.rows)
     }
 
-    /// The tiles `rows` of the tiled image `hdu` holds, whose container's main table is
-    /// `main`, compacted into this source's buffer of selected rows with the heap arrays
-    /// they address — see [`TableSelection::copy_into`]. Only the arrays are fetched, and
-    /// the buffer grows to just what they and the rows take. A stream feeds each to `sum`
-    /// as it is read, so the finish need not read it again; a resident source, which the
-    /// finish sums in place with no read, does not, as summing between the decodes of
-    /// sections leaves the workers waiting.
+    /// The tiles `rows` of the tiled image `hdu` holds, whose container's main table is `main`,
+    /// compacted into this source's buffer of selected rows with the heap arrays they address, as
+    /// [`TableSelection::copy_into`] does. Only the arrays are fetched. A stream feeds each to
+    /// `sum` as it is read, so the finish need not read it again; a resident source, which the
+    /// finish sums in place, does not, as summing between the decodes of sections leaves the
+    /// workers waiting.
     #[cfg(feature = "compression")]
     pub(crate) fn tile_rows<'a>(
         &'a mut self,
@@ -260,10 +257,10 @@ impl<S: Source> DataSource<S> {
         Ok(TableView::compact(schema, rows.len(), &self.rows))
     }
 
-    /// The container of the tiled image `hdu`, whose main table `index` holds: viewed in
-    /// place over a resident source, or for a stream the main table copied from the index
-    /// and the heap read after it into this source's staging buffer. The heap is fed to
-    /// `sum`, which summed the index when it began.
+    /// The container of the tiled image `hdu`, whose main table `index` holds: viewed in place
+    /// over a resident source, or for a stream the main table copied from the index and the heap
+    /// read after it into the staging buffer. The heap is fed to `sum`, which summed the index
+    /// when it began.
     #[cfg(feature = "compression")]
     pub(crate) fn tiled_table<'a>(
         &'a mut self,

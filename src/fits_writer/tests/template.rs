@@ -120,7 +120,6 @@ fn empty_primary_carries_the_template_only_as_the_first_hdu() {
     assert_eq!(reader.verify_checksum(0).unwrap(), VALID);
     assert_eq!(reader.hdus[1].kind, HduKind::BinTable);
 
-    // An image written first is itself the primary.
     let image = Image::new(vec![1], vec![7u8], Scaling::IDENTITY).unwrap();
     let mut writer = memory::memory_writer();
     writer.write_image(image.view(), None).unwrap();

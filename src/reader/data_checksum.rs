@@ -11,11 +11,10 @@ use crate::reader::source::Source;
 /// The 32-bit ones'-complement sum of one HDU's block-padded data unit, accumulated as its bytes
 /// are read rather than from a copy of the whole unit.
 ///
-/// A decode that reads the unit front to back feeds every byte as it goes, and
-/// [`DataChecksum::finish`] reads only the block fill after it: one pass over the file, no
-/// unit-sized buffer. Bytes that do not continue
-/// the sum — a section further on, a re-read, a tile of a compressed image — are not fed, and the
-/// finish reads the unit from the first byte not summed, in bounded chunks.
+/// A decode that reads the unit front to back feeds every byte, and [`DataChecksum::finish`]
+/// reads only the block fill after it. Bytes that do not continue the sum (a later section, a
+/// re-read, a tile of a compressed image) are not fed, and the finish reads the unit from the
+/// first byte not summed, in bounded chunks.
 #[derive(Debug, Clone)]
 pub(crate) struct DataChecksum {
     /// The file offset one past the padded unit.
@@ -35,9 +34,9 @@ impl DataChecksum {
         }
     }
 
-    /// Read whatever of `hdu`'s data unit this has not summed, in bounded chunks, and judge
-    /// the HDU's `DATASUM` and `CHECKSUM` against it, by [`Declared`]'s rule. The unit is
-    /// read only when a keyword needs its sum.
+    /// Read what of `hdu`'s data unit this has not summed, in bounded chunks, and judge `DATASUM`
+    /// and `CHECKSUM` against it by [`Declared`]'s rule. The unit is read only when a keyword
+    /// needs its sum.
     ///
     /// # Panics
     /// In a debug build, if this is not [`DataChecksum::of`] `hdu`.

@@ -1,13 +1,12 @@
-//! The cylindrical and pseudo-cylindrical kernels: their poles, digits and the Bonne
-//! limit.
+//! The cylindrical and pseudo-cylindrical kernels: their poles, digits and the Bonne limit.
 
 use crate::world_coordinates::projection::tests::*;
 
 #[test]
 fn bonne_with_zero_theta1_equals_sfl() {
-    // §5.5.1: Bonne's projection at θ₁ = 0 is exactly the sinusoidal SFL. A BON
-    // header with PV2_1 = 0 must decode identically to an SFL header (and never hit
-    // the 1/tan 0 singularity), so it is *decoded* — not flagged unsupported.
+    // §5.5.1: Bonne's projection at θ₁ = 0 is exactly the sinusoidal SFL. A BON header with
+    // PV2_1 = 0 must decode identically to an SFL header, never hit `1/tan 0`, and not be
+    // flagged unsupported.
     let build = |proj: &str, pv1: Option<f64>| {
         let mut h =
             WcsHeader::celestial(proj, [50.0, 50.0], [45.0, 0.0], [-0.5, 0.5]).image_header();
@@ -39,9 +38,8 @@ fn bonne_with_zero_theta1_equals_sfl() {
     );
 }
 
-/// MER's y = ln tan(45° + θ/2) and its inverse 2 atan(eʸ) − 90° cancel near the
-/// equator, where y ≈ θ; asinh(tan θ) and atan(sinh y) keep θ to its last bits: at
-/// θ = 1e-10°, y = θ (1 + O(θ²)).
+/// MER's y = ln tan(45° + θ/2) and its inverse 2 atan(eʸ) − 90° cancel near the equator, where
+/// y ≈ θ; asinh(tan θ) and atan(sinh y) keep θ to its last bits: at θ = 1e-10°, y = θ (1 + O(θ²)).
 #[test]
 fn mercator_keeps_its_digits_near_the_equator() {
     let pv = raw(Projection::Mer, &[]);

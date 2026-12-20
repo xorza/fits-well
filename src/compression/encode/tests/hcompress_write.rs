@@ -124,10 +124,10 @@ fn writer_converts_noise_multiplier_to_tile_scale() {
     );
 }
 
-/// cfitsio's default `HCOMPRESS_1` tile height, pinned against `fpack -h -s 0`
-/// (CFITSIO 4.070): short images are one tile, and each row reaches the next
-/// candidate because every earlier one leaves a 1–3 row remainder (33 = 2·16 + 1,
-/// 49 = 2·24 + 1, 241 = 8·30 + 1, 1681 = 60·28 + 1, …).
+/// cfitsio's default `HCOMPRESS_1` tile height, pinned against `fpack -h -s 0` (CFITSIO
+/// 4.070): short images are one tile, and each row reaches the next candidate because every
+/// earlier one leaves a 1–3 row remainder (33 = 2·16 + 1, 49 = 2·24 + 1, 241 = 8·30 + 1,
+/// 1681 = 60·28 + 1, …).
 #[test]
 fn default_tiles_follow_cfitsio() {
     for (rows, tile) in [
@@ -179,8 +179,8 @@ fn tiles_under_four_pixels_are_refused() {
             )
         })
     };
-    // A tiling with one extent above 1 has no plane: `[17, 1]` is refused for its
-    // dimensions, before its sides are measured.
+    // A tiling with one extent above 1 has no plane: `[17, 1]` is refused before its sides
+    // are measured.
     assert_matches!(
         refused(vec![17, 1], &[17, 1]),
         FitsError::UnsupportedCompression {
@@ -200,12 +200,11 @@ fn tiles_under_four_pixels_are_refused() {
 }
 
 /// Lossless tiles whose halves turn odd on both axes at once, a corner of the inverse
-/// transform, round-trip exactly beside ones that never do (64×64,
-/// 24×16); 6000×40 takes the default tiling, two 16-row tiles and an 8-row one.
-/// HCOMPRESS takes a tile of any rank with two extents above 1, its plane in those two
-/// axes: a cube in `[17, 9, 1]` tiles (axes 1 and 2), one in `[17, 1, 6]` tiles (axes 1
-/// and 3), and the default tiling of a cube, `[17, 9, 1]` with all 9 rows, all
-/// round-trip losslessly. A cube tile with three extents above 1 has no plane.
+/// transform, round-trip exactly beside ones that never do (64×64, 24×16); 6000×40 takes the
+/// default tiling, two 16-row tiles and an 8-row one. HCOMPRESS takes a tile of any rank with
+/// two extents above 1: cubes in `[17, 9, 1]` tiles (axes 1 and 2), `[17, 1, 6]` tiles (axes
+/// 1 and 3) and the default tiling `[17, 9, 1]` round-trip losslessly. A cube tile with three
+/// extents above 1 has no plane.
 #[test]
 fn cube_tiles_with_two_extents_above_one_round_trip() {
     let shape = [17usize, 9, 6];

@@ -1,14 +1,11 @@
-//! `HCOMPRESS_1` tile codec — a port of cfitsio's 64-bit
-//! `fits_hdecompress64`/`fits_hcompress64`.
+//! `HCOMPRESS_1` tile codec, a port of cfitsio's 64-bit `fits_hdecompress64` and
+//! `fits_hcompress64`.
 //!
-//! Decoding reads the header and quadtree-coded bit planes (`hdecompress_into`/`dodecode`/
-//! `qtree_decode`), undigitizes (multiplies by the scale), then inverts the H-transform
-//! (`hinv`). Encoding mirrors it: forward H-transform (`htrans`), digitize, then quadtree
-//! bit-plane coding (`encode`/`doencode`/`qtree_encode`).
-//! Decode supports `SMOOTH = 1` (inverse-transform smoothing) and lossy
-//! `scale > 0`; encode supports lossless and lossy (`scale`) but always
-//! `SMOOTH = 0`. Encoding rejects a tile when an H-transform intermediate
-//! cannot be represented exactly in the standard stream's signed 64-bit field.
+//! Decoding reads the header and quadtree-coded bit planes, undigitizes (multiplies by the
+//! scale), then inverts the H-transform (`hinv`). Encoding mirrors it: forward H-transform
+//! (`htrans`), digitize, quadtree bit-plane coding. Decode supports `SMOOTH = 1` and lossy
+//! `scale > 0`; encode supports lossless and lossy but always `SMOOTH = 0`, and rejects a
+//! tile whose H-transform intermediate does not fit the stream's signed 64-bit field.
 
 use crate::allocation;
 use crate::compression::HcompressScale;
@@ -24,7 +21,7 @@ const MAGIC: [u8; 2] = [0xDD, 0x99];
 
 #[derive(Debug, Default)]
 pub(super) struct HcompressScratch {
-    /// The noise estimate of a relative scale.
+    /// For the noise estimate of a relative scale.
     noise: QuantizeScratch,
     plane: Vec<i64>,
     stream: Vec<u8>,
@@ -33,10 +30,9 @@ pub(super) struct HcompressScratch {
     coding: CodingBuffers,
 }
 
-/// The byte buffers the quadtree coder reuses across tiles: the extracted sign
-/// bits, the quadtree cells one bit plane reduces through, and the Huffman code
-/// bytes packed before they flush in reverse. They are sized per tile and only
-/// ever grow, so they travel together as one reuse pool.
+/// The byte buffers the quadtree coder reuses across tiles: sign bits, the quadtree cells
+/// one bit plane reduces through, and the Huffman code bytes packed before they flush in
+/// reverse. They only grow.
 #[derive(Debug, Default)]
 struct CodingBuffers {
     signbits: Vec<u8>,
@@ -44,8 +40,7 @@ struct CodingBuffers {
     code_buffer: Vec<u8>,
 }
 
-/// The elements of the buffers of an [`HcompressScratch`] that decoding one tile fills:
-/// its plane, the inverse transform's line and rows, and the quadtree's cells.
+/// The element counts of an [`HcompressScratch`]'s buffers that decoding one tile fills.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct HcompressCapacities {
     plane: usize,
@@ -55,8 +50,8 @@ pub(super) struct HcompressCapacities {
 }
 
 impl HcompressCapacities {
-    /// What decoding a tile of `ny` × `nx` fills: [`Codec::decode`] resizes each buffer
-    /// to these, the quadtree to the first, largest, quadrant's cells.
+    /// What decoding a tile of `ny` × `nx` fills; the quadtree takes the first, largest,
+    /// quadrant's cells.
     pub(super) const fn decode(ny: usize, nx: usize) -> Self {
         let nmax = if nx > ny { nx } else { ny };
         let (transform, rows) = if nmax <= 1 {
@@ -82,14 +77,13 @@ impl HcompressCapacities {
         }
     }
 
-    /// The heap bytes the buffers take.
     pub(super) const fn heap_bytes(&self) -> usize {
         (self.plane + self.transform + self.rows) * size_of::<i64>() + self.qtree
     }
 }
 
 impl HcompressScratch {
-    /// Grow the buffers to `capacities`, no room past them.
+    /// Grows the buffers to exactly `capacities`.
     pub(super) fn reserve(&mut self, capacities: &HcompressCapacities) -> Result<()> {
         allocation::try_grow_to(&mut self.plane, capacities.plane)?;
         allocation::try_grow_to(&mut self.transform, capacities.transform)?;
@@ -98,34 +92,29 @@ impl HcompressScratch {
     }
 }
 
-/// Whether the inverse H-transform smooths each level first, as the `SMOOTH`
-/// parameter of `HCOMPRESS_1` asks (Table 37).
+/// Whether the inverse H-transform smooths each level first (`SMOOTH`, Table 37).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Smoothing {
     Off,
     On,
 }
 
-/// An `HCOMPRESS_1` stream's parameters: the `scale` it is written at and the
-/// `smoothing` it is read back with.
+/// An `HCOMPRESS_1` stream's parameters: the write `scale` and the read `smoothing`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Codec {
     pub(super) scale: HcompressScale,
     pub(super) smoothing: Smoothing,
-    /// The two tile axes the codec's plane lies in, `ny` (FITS axis order, so faster)
-    /// then `nx`: the two whose tile extent is above 1 (design.md, "HCOMPRESS_1 takes a
-    /// tile of any rank with exactly two extents above 1"). Every other axis of every tile
-    /// has extent 1.
+    /// The two tile axes of the codec's plane, `ny` (faster, FITS order) then `nx`: those
+    /// with extent above 1 (design.md, "HCOMPRESS_1 takes a tile of any rank with exactly
+    /// two extents above 1"). Every other axis has extent 1.
     pub(super) plane: [usize; 2],
 }
 
 impl Codec {
-    /// The axes of a two-dimensional tile, before the tiling is known.
     pub(super) const PLANE_2D: [usize; 2] = [0, 1];
 
-    /// This codec for tiles of the extents `extents` (each `ZTILEn` clamped to its axis):
-    /// its plane in the two axes whose extent is above 1. Errors for a tiling of any
-    /// other shape, which an HCOMPRESS stream cannot hold.
+    /// This codec for tiles of `extents` (each `ZTILEn` clamped to its axis), its plane in
+    /// the two axes above 1. Errors for any other tiling, which a stream cannot hold.
     pub(super) fn fitted(self, extents: impl Iterator<Item = usize>) -> Result<Self> {
         let mut above = extents
             .enumerate()
@@ -142,15 +131,12 @@ impl Codec {
         }
     }
 
-    /// The extents of a tile of `shape` in this codec's plane, `[ny, nx]`.
     pub(super) fn extents(self, shape: &[usize]) -> [usize; 2] {
         self.plane.map(|axis| shape[axis])
     }
 
-    /// Decode a two-dimensional `tile`, whose shape is `[ny, nx]` with `ny` = FITS axis 1,
-    /// as [`Self::encode`] takes it, into row-major integer values (`ny` fastest, the FITS
-    /// axis-1 order the orchestrator expects), and lend them in `scratch`'s plane, which a
-    /// caller may swap out. Transform and quadtree storage come from the worker scratch.
+    /// Decodes `tile` into integers, `ny` fastest (FITS axis 1), lent in `scratch`'s plane,
+    /// which a caller may swap out.
     pub(super) fn decode<'s>(
         self,
         bytes: &[u8],
@@ -162,10 +148,9 @@ impl Codec {
         Ok(&mut scratch.plane)
     }
 
-    /// Encode one `tile` of `values`, `ny`-fastest with `ny` = FITS axis 1 first in its
-    /// shape, and lend the stream from `scratch`; a lossless scale decodes back through
-    /// [`Self::decode`] to the original values. A lossy scale refuses a tile that holds
-    /// its blank, whose nulls it would not keep without a null mask.
+    /// Encodes one `tile` of `values`, `ny` fastest, lending the stream; a lossless scale
+    /// decodes back to the original values. A lossy scale refuses a tile that holds its
+    /// blank, whose nulls it would not keep without a null mask.
     pub(super) fn encode<'s>(
         self,
         values: &[i64],
@@ -201,9 +186,8 @@ impl Codec {
         Ok(&scratch.stream)
     }
 
-    /// The integer scale one tile of `values`, of `dimensions`, is compressed at: cfitsio
-    /// rounds a relative scale times the tile's noise, or an absolute one
-    /// (`imcomp_compress_tile`).
+    /// The integer scale one tile of `values` is compressed at: cfitsio rounds a relative
+    /// scale times the tile's noise, or an absolute one (`imcomp_compress_tile`).
     fn tile_scale(
         self,
         values: &[i64],
@@ -226,16 +210,15 @@ impl Codec {
     }
 }
 
-/// `CODE`/`NCODE`: the fixed Huffman code (value, bit length) for each 4-bit
-/// quadtree symbol 0–15 (cfitsio `code[]`/`ncode[]`).
+/// The fixed Huffman code (value, bit length) of each quadtree symbol 0–15 (cfitsio
+/// `code[]`/`ncode[]`).
 const CODE: [i32; 16] = [
     0x3e, 0x00, 0x01, 0x08, 0x02, 0x09, 0x1a, 0x1b, 0x03, 0x1c, 0x0a, 0x1d, 0x0b, 0x1e, 0x3f, 0x0c,
 ];
 const NCODE: [i32; 16] = [6, 3, 3, 4, 3, 4, 5, 5, 3, 5, 4, 5, 4, 5, 6, 4];
 
-/// `ceil(log2(n))` via cfitsio's exact float method (the `+0.5` round then a
-/// `> 1<<k` correction). Kept in floating point — not `usize::ilog2` — to stay
-/// bit-for-bit identical to the reference codec the golden tests check against.
+/// `ceil(log2(n))` via cfitsio's float method, kept in floating point rather than
+/// `usize::ilog2` to stay bit-identical to the reference codec the golden tests check.
 fn log2_ceil(n: usize) -> i32 {
     let mut log2n = ((n as f64).libm_ln() / 2f64.libm_ln() + 0.5) as i32;
     if n > (1 << log2n) {
@@ -244,8 +227,7 @@ fn log2_ceil(n: usize) -> i32 {
     log2n
 }
 
-/// Bit/byte output buffer (replaces cfitsio's file + `buffer2`/`bits_to_go2`
-/// globals). Holds the compressed byte stream.
+/// Bit and byte output over the compressed stream (cfitsio's `buffer2`/`bits_to_go2`).
 #[derive(Debug)]
 struct BitOutput<'a> {
     out: &'a mut Vec<u8>,
@@ -253,10 +235,8 @@ struct BitOutput<'a> {
     bits_to_go2: i32,
 }
 
-/// One quadrant of the digitized plane as the quadtree coder reads it: the slice
-/// its first row starts at, the *whole* plane's row stride `n`, and the quadrant's
-/// own extent. `qtree_encode`, `write_bdirect` and `qtree_onebit` each walk a
-/// quadrant and take nothing else of the geometry.
+/// One quadrant of the digitized plane as the quadtree coder reads it: the slice its first
+/// row starts at, the *whole* plane's row stride `n`, and the quadrant's own extent.
 #[derive(Debug, Clone, Copy)]
 struct Quadrant<'a> {
     a: &'a [i64],
@@ -287,7 +267,7 @@ impl<'a> BitOutput<'a> {
         self.bits_to_go2 = 8;
     }
 
-    /// Output the low `n` bits of `bits` (`n` ≤ 8), MSB-first.
+    /// Writes the low `n ≤ 8` bits of `bits`, MSB-first.
     fn output_nbits(&mut self, bits: i32, n: i32) {
         const MASK: [i32; 9] = [0, 1, 3, 7, 15, 31, 63, 127, 255];
         let count = n.cast_unsigned();
@@ -308,7 +288,7 @@ impl<'a> BitOutput<'a> {
         }
     }
 
-    /// Output `n` 4-bit nybbles from `array` (cfitsio's byte-aligned fast path).
+    /// Writes `n` nybbles from `array` (cfitsio's byte-aligned fast path).
     fn output_nnybble(&mut self, n: usize, array: &[u8]) {
         if n == 1 {
             self.output_nybble(i32::from(array[0]));
@@ -351,7 +331,7 @@ impl<'a> BitOutput<'a> {
         }
     }
 
-    /// cfitsio `encode`: header, quadtree-coded planes, then the sign bytes.
+    /// cfitsio `encode`: header, quadtree-coded planes, sign bytes.
     fn encode(
         &mut self,
         a: &mut [i64],
@@ -430,7 +410,7 @@ impl<'a> BitOutput<'a> {
         Ok(())
     }
 
-    /// Quadtree-encode the four quadrants, then an EOF nybble (cfitsio `doencode`).
+    /// Quadtree-encodes the four quadrants, then an EOF nybble (cfitsio `doencode`).
     fn doencode(
         &mut self,
         a: &[i64],
@@ -497,8 +477,8 @@ impl<'a> BitOutput<'a> {
         self.done_outputing_bits();
     }
 
-    /// Quadtree-code one quadrant's bit planes, top plane first (cfitsio
-    /// `qtree_encode`). Falls back to a direct bitmap when the quadtree expands.
+    /// Quadtree-codes one quadrant's bit planes, top first (cfitsio `qtree_encode`), falling
+    /// back to a direct bitmap when the quadtree expands.
     fn qtree_encode(
         &mut self,
         quadrant: Quadrant<'_>,
@@ -678,12 +658,10 @@ fn htrans(
     Ok(())
 }
 
-/// The low eight bits of a bit buffer, as the byte the stream holds.
 const fn low_byte(value: i32) -> u8 {
     value.to_le_bytes()[0]
 }
 
-/// A tile dimension as the stream's 32-bit header field.
 fn tile_dimension(length: usize) -> Result<i32> {
     i32::try_from(length)
         .ok()
@@ -706,14 +684,12 @@ const fn transform_overflow() -> FitsError {
     }
 }
 
-/// A decoded H-transform value as the `i64` the plane holds. A stream an encoder
-/// wrote never leaves that range, so one that does is corrupt.
+/// A decoded H-transform value as an `i64`; a stream that does not fit is corrupt.
 fn decoded_coefficient(value: i128) -> Result<i64> {
     i64::try_from(value).map_err(|_| HcompressDefect::CoefficientOverflow.into())
 }
 
-/// Group coefficients by order: de-interleave even/odd elements (the inverse of
-/// the decoder's `unshuffle`; cfitsio `shuffle`).
+/// Groups coefficients by order, de-interleaving even and odd elements (cfitsio `shuffle`).
 const fn shuffle(a: &mut [i64], n: usize, n2: usize, tmp: &mut [i64]) {
     let mut pt = 0usize;
     let mut i = 1usize;
@@ -741,7 +717,7 @@ const fn shuffle(a: &mut [i64], n: usize, n2: usize, tmp: &mut [i64]) {
     }
 }
 
-/// Moving whole rows avoids the cache-line miss per coefficient of strided shuffling.
+/// Moves whole rows, avoiding a cache-line miss per coefficient of strided shuffling.
 fn shuffle_rows(a: &mut [i64], nxtop: usize, nytop: usize, ny: usize, row_tmp: &mut [i64]) {
     let ne = nxtop.div_ceil(2);
     let mut pt = 0;
@@ -761,8 +737,8 @@ fn shuffle_rows(a: &mut [i64], nxtop: usize, nytop: usize, ny: usize, row_tmp: &
     }
 }
 
-/// Digitize: round each coefficient to a multiple of `scale` (no-op for lossless
-/// `scale ≤ 1`; cfitsio `digitize`).
+/// Rounds each coefficient to a multiple of `scale`; a no-op for `scale ≤ 1` (cfitsio
+/// `digitize`).
 fn digitize(a: &mut [i64], nx: usize, ny: usize, scale: i32) -> Result<()> {
     if scale <= 1 {
         return Ok(());
@@ -779,8 +755,8 @@ fn digitize(a: &mut [i64], nx: usize, ny: usize, scale: i32) -> Result<()> {
     Ok(())
 }
 
-/// First quadtree reduction step on bit `bit` of `a` → 4-bit codes in `b`
-/// (cfitsio `qtree_onebit`). `a` is non-negative here, so shifts can't sign-fill.
+/// First quadtree reduction on bit `bit` of `a` into 4-bit codes in `b` (cfitsio
+/// `qtree_onebit`). `a` is non-negative, so shifts can't sign-fill.
 #[expect(
     clippy::cast_sign_loss,
     reason = "each code is four bits of a non-negative magnitude, so it is in 0..16"
@@ -835,8 +811,8 @@ const fn qtree_onebit(quadrant: Quadrant<'_>, b: &mut [u8], bit: i32) {
     }
 }
 
-/// One quadtree reduction step (in place): a 4-bit cell is non-zero where any of
-/// its four children are (cfitsio `qtree_reduce` with `a == b`).
+/// One in-place quadtree reduction: a cell is non-zero where any child is (cfitsio
+/// `qtree_reduce` with `a == b`).
 fn qtree_reduce(a: &mut [u8], n: usize, nx: usize, ny: usize) {
     let mut k = 0usize;
     let mut i = 0usize;
@@ -875,9 +851,8 @@ fn qtree_reduce(a: &mut [u8], n: usize, nx: usize, ny: usize) {
     }
 }
 
-/// Append Huffman codes for the non-zero cells of `a[0..n]` to `buffer`, packing
-/// 8 bits at a time. Returns `true` if the buffer fills (the quadtree is
-/// expanding the data, so the caller falls back to a direct bitmap).
+/// Appends Huffman codes for the non-zero cells of `a[0..n]` to `buffer`. Returns `true` if
+/// the buffer fills, i.e. the quadtree expands the data and the caller falls back to a bitmap.
 fn bufcopy(
     a: &[u8],
     n: usize,
@@ -905,10 +880,8 @@ fn bufcopy(
     false
 }
 
-/// Fast-decode table for the fixed Huffman code: index by the next 6 bits
-/// (MSB-first; 6 = the longest code), yielding the decoded value 0–15 and the code
-/// length (3–6) to consume. Built from the same prefix-code map as the bit-serial
-/// walk in [`BitInput::input_huffman`], so it decodes identically in one lookup.
+/// Fast-decode table for the fixed Huffman code: indexed by the next 6 bits (the longest
+/// code), it yields the value 0–15 and the code length (3–6) to consume.
 const HUFFMAN_DECODE: [(u8, i32); 64] = {
     let mut t = [(0u8, 0i32); 64];
     let mut p = 0usize;
@@ -944,7 +917,7 @@ const HUFFMAN_DECODE: [(u8, i32); 64] = {
     t
 };
 
-/// Bit/byte input over the compressed stream (replaces cfitsio's file globals).
+/// Bit and byte input over the compressed stream.
 #[derive(Debug)]
 struct BitInput<'a> {
     data: &'a [u8],
@@ -1019,8 +992,8 @@ impl<'a> BitInput<'a> {
         self.input_nbits(4)
     }
 
-    /// Read `n` 4-bit nybbles into `array` (faithful to cfitsio's byte-aligned
-    /// fast path, including the one-byte backspace).
+    /// Reads `n` nybbles into `array`, as cfitsio's byte-aligned fast path, including its
+    /// one-byte backspace.
     fn input_nnybble(&mut self, n: usize, array: &mut [u8]) -> Result<()> {
         if n == 1 {
             array[0] = low_byte(self.input_nybble()?);
@@ -1055,10 +1028,8 @@ impl<'a> BitInput<'a> {
         Ok(())
     }
 
-    /// Huffman decode a fixed code into a value 0–15, via a single 6-bit peek and a
-    /// [`HUFFMAN_DECODE`] table lookup — no per-bit branch walk. The longest code is
-    /// 6 bits, so one refill guarantees enough buffered bits; only the code's actual
-    /// length is consumed.
+    /// Decodes a fixed Huffman code to 0–15 with one 6-bit peek into [`HUFFMAN_DECODE`]; the
+    /// longest code is 6 bits, so one refill suffices and only the code's length is consumed.
     fn input_huffman(&mut self) -> Result<u8> {
         if self.bits_to_go < 6 {
             self.buffer = (self.buffer << 8) | self.byte()?;
@@ -1072,7 +1043,6 @@ impl<'a> BitInput<'a> {
 }
 
 impl Codec {
-    /// Top-level: header → quadtree decode → undigitize → inverse H-transform.
     fn hdecompress_into(
         self,
         input: &[u8],
@@ -1088,9 +1058,9 @@ impl Codec {
         };
         let nx = dimension(bi.readint()?)?;
         let ny = dimension(bi.readint()?)?;
-        // nx/ny come from the untrusted stream: checking them against the tile's shape keeps
-        // swapped axes from decoding transposed, and a hostile header from driving a wild
-        // `nx*ny` allocation or an empty-buffer panic at `a[0]`. cfitsio sizes from them blindly.
+        // nx/ny are untrusted: checking them against the tile's shape stops swapped axes
+        // decoding transposed and a hostile header driving a wild `nx*ny` allocation or an
+        // empty-buffer panic at `a[0]`. cfitsio sizes from them blindly.
         if tile_nx * tile_ny == 0 || (nx, ny) != (tile_nx, tile_ny) {
             return Err(HcompressDefect::TileDimensions.into());
         }

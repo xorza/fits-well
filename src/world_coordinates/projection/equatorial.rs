@@ -1,6 +1,6 @@
-//! The projections whose fiducial point lies on the native equator, `θ₀ = 0`: the
-//! cylindrical `CAR`, `CEA`, `MER` and `CYP`, the pseudo-cylindrical `SFL`, `PAR`, `AIT`
-//! and `MOL`, the polyconic `PCO` and Bonne's `BON` (CG 2002 §5.2, §5.3, §5.5, §5.6).
+//! The projections whose fiducial point lies on the native equator, `θ₀ = 0`: cylindrical
+//! `CAR`, `CEA`, `MER` and `CYP`, pseudo-cylindrical `SFL`, `PAR`, `AIT` and `MOL`, polyconic
+//! `PCO` and Bonne's `BON` (CG 2002 §5.2, §5.3, §5.5, §5.6).
 
 use crate::libm_ext::Libm;
 use crate::world_coordinates::angle;
@@ -16,7 +16,6 @@ use crate::world_coordinates::projection::{
     Bracket, NewtonEvaluation, ProjectedCoordinate, Projection, solve_newton,
 };
 
-/// An equatorial projection's kernel, with its constants.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Equatorial {
     Car,
@@ -38,8 +37,7 @@ pub(super) enum Equatorial {
     Pco,
 }
 
-/// Bonne's `θ₁ = PVi_1`, which at 0 makes it SFL, and the apex offset
-/// `Y₀ = θ₁ + cot θ₁` (rad) of its cone.
+/// Bonne's `θ₁ = PVi_1` (SFL at 0) and the cone's apex offset `Y₀ = θ₁ + cot θ₁` (rad).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Bon {
     theta1: f64,
@@ -67,7 +65,6 @@ impl Equatorial {
         let [x, y] = match self {
             Self::Car => [phi, native.theta()],
             Self::Cea { lambda } => [phi, R2D * sin_theta / lambda],
-            // The poles are at infinity.
             Self::Mer if cos_theta == 0.0 => return Err(projection.world_domain_error()),
             // ln tan(45° + θ/2) as asinh(tan θ), which does not cancel near the equator.
             Self::Mer => [phi, R2D * (sin_theta / cos_theta).libm_asinh()],
@@ -87,7 +84,6 @@ impl Equatorial {
                     SQRT_2 * R2D * gamma.sin,
                 ]
             }
-            // The latitude whose rays run parallel to the cylinder.
             Self::Cyp { mu, .. } if mu + cos_theta == 0.0 => {
                 return Err(projection.world_domain_error());
             }
@@ -137,8 +133,7 @@ impl Equatorial {
             Self::Car => [x, y],
             // θ = asin(λ·y/(180/π)).
             Self::Cea { lambda } => [x, projection.checked_asin(lambda * y / R2D)? * R2D],
-            // The Gudermannian: no cancellation near the equator, as 2 atan(eʸ) − 90°
-            // has.
+            // The Gudermannian: no cancellation near the equator, unlike 2 atan(eʸ) − 90°.
             Self::Mer => [x, (y / R2D).libm_sinh().libm_atan() * R2D],
             Self::Sfl => [sfl_longitude(projection, x, y)?, y],
             // Hammer–Aitoff inverse (CG 2002 eq. 51). The map's edge, the image of
@@ -223,10 +218,8 @@ impl Equatorial {
                 let omega = (xr * tanth).libm_atan2(1.0 - d * tanth);
                 [omega / th.libm_sin() * R2D, th * R2D]
             }
-            // §5.5.1: BON degenerates to the sinusoidal SFL at θ₁ = 0 (avoiding the
-            // `1/tan 0` singularity below).
+            // §5.5.1: BON degenerates to the sinusoidal SFL at θ₁ = 0 (avoiding `1/tan 0`).
             Self::Bon(bon) if bon.theta1 == 0.0 => [sfl_longitude(projection, x, y)?, y],
-            // Bonne's pseudoconic inverse (CG 2002 §5.5.1).
             Self::Bon(bon) => {
                 let s = bon.theta1.signum();
                 let yc = bon.y0 - y * D2R;
@@ -240,8 +233,8 @@ impl Equatorial {
     }
 }
 
-/// The SFL longitude `x / cos y` of a point at `(x, y)` (deg): at a pole, where the
-/// meridians meet, `x` must be 0 and φ is 0, as wcslib's `sflx2s` takes it.
+/// The SFL longitude `x / cos y` of a point at `(x, y)` (deg): at a pole, `x` must be 0 and φ
+/// is 0, as wcslib's `sflx2s` takes it.
 fn sfl_longitude(projection: Projection, x: f64, y: f64) -> Result<f64> {
     let cos_y = angle::cosd(y);
     if cos_y == 0.0 {
@@ -253,7 +246,6 @@ fn sfl_longitude(projection: Projection, x: f64, y: f64) -> Result<f64> {
     Ok(x / cos_y)
 }
 
-/// The sine and cosine of an angle.
 #[derive(Debug, Clone, Copy)]
 struct SinCos {
     sin: f64,

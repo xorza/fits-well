@@ -45,8 +45,7 @@ impl SelectedColumn {
         Ok(Self { descriptor, data })
     }
 
-    /// Decode `column` into this column's own buffers, which it reuses when they hold
-    /// the same kind of data.
+    /// Decode `column` into this column's own buffers, reusing them when the kind matches.
     fn refill(&mut self, column: &ColumnReader<'_>) -> Result<()> {
         self.descriptor.clone_from(column.descriptor());
         let variable = self.descriptor.tform.descriptor_width().is_some();
@@ -96,9 +95,9 @@ impl Selection {
         Ok(())
     }
 
-    /// The selected column that `column` names: an index of the table's columns, or a
-    /// `TTYPEn` name compared case-insensitively. `None` when the selection does not
-    /// hold it; the defect of a `TTYPEn` that does not read, met before the match.
+    /// The selected column that `column` names, by index of the table's columns or
+    /// case-insensitive `TTYPEn`. `None` when not selected; the defect of a `TTYPEn` that does
+    /// not read, met before the match.
     pub fn column<'c>(
         &self,
         column: impl Into<ColumnSelector<'c>>,
@@ -165,13 +164,11 @@ impl<'f, F: Fetch> Merged<'f, F> {
         Ok(())
     }
 
-    /// The length `out` will have once the held-back range lands: where the next pushed
-    /// byte goes.
+    /// The length `out` will have once the held-back range lands.
     fn next_offset(&self, out: &[u8]) -> usize {
         out.len() + self.pending.as_ref().map_or(0, ExactSizeIterator::len)
     }
 
-    /// Append the held-back range.
     fn flush(&mut self, out: &mut Vec<u8>) -> Result<()> {
         match self.pending.take() {
             Some(pending) => self.fetch.append(pending, out),
@@ -199,7 +196,6 @@ impl TableRows<'_> {
         }
     }
 
-    /// The table row of the `index`th row these select.
     const fn get(&self, index: usize) -> usize {
         match self {
             TableRows::Range(rows) => rows.start + index,
@@ -218,9 +214,8 @@ pub(crate) struct TableSelection<'a> {
 }
 
 impl TableSelection<'_> {
-    /// The bytes [`Self::copy_into`] writes: the selected rows, and the heap arrays of
-    /// their selected columns, which the descriptors in `main`, the table's whole main
-    /// table, address.
+    /// The bytes [`Self::copy_into`] writes: the selected rows and the heap arrays of their
+    /// selected columns, addressed by the descriptors in `main`.
     #[cfg(feature = "compression")]
     pub(crate) fn copied_len(&self, main: &[u8]) -> Result<usize> {
         let Self {
@@ -255,10 +250,9 @@ impl TableSelection<'_> {
             .ok_or(FitsError::DataUnitOverflow)
     }
 
-    /// Replace `out` with the selected rows, followed by the heap arrays those rows
-    /// address, packed in row order — the data unit of a table holding just those rows.
-    /// A `P`/`Q` column the selection leaves out keeps an empty descriptor and no heap
-    /// bytes. Fetches nothing else.
+    /// Replace `out` with the selected rows followed by their heap arrays, packed in row order:
+    /// the data unit of a table holding just those rows. A `P`/`Q` column left out keeps an
+    /// empty descriptor and no heap bytes.
     pub(crate) fn copy_into(self, fetch: &mut impl Fetch, out: &mut Vec<u8>) -> Result<()> {
         let Self {
             schema,
@@ -330,10 +324,9 @@ impl TableSelection<'_> {
     }
 }
 
-/// The bytes of the heap arrays that the selected `columns` of `rows`, each a row of the
-/// table `schema` describes, address: what a copy of those rows appends after them. Each
-/// array lies inside the heap, but arrays may overlap (§7.3.5), so the sum is no bound
-/// the file's size sets, and a copy reserves it fallibly before it fetches any.
+/// The bytes of the heap arrays that the selected `columns` of `rows` address, which a copy
+/// appends. Arrays may overlap (§7.3.5), so the sum is no bound the file's size sets, and a
+/// copy reserves it fallibly before fetching.
 fn heap_len<'r>(
     schema: &Schema,
     columns: Option<&[bool]>,
@@ -370,8 +363,7 @@ pub(crate) struct TableCell<'a> {
 }
 
 impl TableCell<'_> {
-    /// Decode the cell, fetching its bytes and, for a `P`/`Q` column, its heap array, and
-    /// nothing else.
+    /// Decode the cell, fetching its bytes and, for a `P`/`Q` column, its heap array.
     pub(crate) fn read(self, fetch: &mut impl Fetch) -> Result<ColumnData> {
         let Self {
             schema,

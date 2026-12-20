@@ -43,14 +43,12 @@ use crate::reader::data_source::DataSource;
 use crate::reader::plain_read::{PlainRead, StoredRuns};
 use crate::reader::source::Source;
 
-/// One image HDU of an open file — a plain image or a tiled-compressed one alike —
-/// read a [`Region`] at a time, from
-/// [`FitsReader::image`](crate::FitsReader::image). The geometry, and a compressed
-/// image's codec and tiles, are resolved once, when the handle is made.
+/// One image HDU of an open file, plain or tiled-compressed, read a [`Region`] at a time; made by
+/// [`FitsReader::image`](crate::FitsReader::image). The geometry, and a compressed image's codec
+/// and tiles, are resolved once, when the handle is made.
 ///
-/// A read borrows the handle until its result is dropped. The handle borrows the
-/// reader, but its [`header`](Self::header) lives as long as the reader borrow, so it
-/// stays usable beside the reads.
+/// A read borrows the handle until its result is dropped. The [`header`](Self::header) lives as
+/// long as the reader borrow, so it stays usable beside the reads.
 #[derive(Debug)]
 pub struct ImageReader<'r, S> {
     hdu: &'r Hdu,
@@ -156,12 +154,9 @@ impl<'r, S: Source> ImageReader<'r, S> {
         self.image.metadata()
     }
 
-    /// Sum the data unit's checksum from the bytes the reads fetch, for
-    /// [`finish`](Self::finish) to complete. Each read's stored bytes are summed as
-    /// they are read, as long as they reach past what is summed: a plain image's
-    /// sections and whole reads; a compressed image's tile index, which the reader holds,
-    /// its whole reads, and from a stream the cells of its sections in the order the heap
-    /// stores them. The finish reads what was not, and sums a resident source in place.
+    /// Sum the data unit's checksum from the bytes the reads fetch, for [`finish`](Self::finish)
+    /// to complete. A read's stored bytes are summed as they are read when they continue the
+    /// sum. The finish reads what was not, and sums a resident source in place.
     #[must_use]
     #[cfg_attr(
         not(feature = "compression"),
@@ -187,9 +182,8 @@ impl<'r, S: Source> ImageReader<'r, S> {
         self
     }
 
-    /// The `ZTILEn` tile extents of a compressed image, an extent an axis; `None` for a
-    /// plain image. A run of sections that each hold whole tiles decodes each tile once; a
-    /// tile two sections cut decodes for each of them.
+    /// The `ZTILEn` tile extents of a compressed image, an extent an axis; `None` for a plain one.
+    /// Sections of whole tiles decode each tile once; a tile two sections cut decodes for each.
     #[cfg_attr(
         not(feature = "compression"),
         expect(
@@ -240,10 +234,9 @@ impl<'r, S: Source> ImageReader<'r, S> {
         Ok(Image::of_geometry(runs.shape().to_vec(), samples, scaling))
     }
 
-    /// Append the physical values of `region` to `out`, as
-    /// [`Borrowed::physical_into`] does. A plain image converts straight from its
-    /// stored big-endian bytes, in one pass; a compressed one converts each tile as it
-    /// decodes it.
+    /// Append the physical values of `region` to `out`, as [`Borrowed::physical_into`] does. A
+    /// plain image converts straight from its stored big-endian bytes, a compressed one each tile
+    /// as it decodes.
     pub fn physical_into<'g, T: PhysicalSample>(
         &mut self,
         region: impl Into<Region<'g>>,
@@ -262,23 +255,19 @@ impl<'r, S: Source> ImageReader<'r, S> {
         read.physical(runs, image, out)
     }
 
-    /// The most heap the reader and this handle hold viewing each of `regions` in turn
-    /// with [`view`](Self::view), beside the samples, which land in the caller's words:
-    /// a bound, never below the peak, which it equals on a pool of one worker when the
-    /// reader opened no other compressed image.
+    /// The most heap the reader and this handle hold viewing each of `regions` in turn with
+    /// [`view`](Self::view), beside the samples, which land in the caller's words: a bound, never
+    /// below the peak, which it equals on a pool of one worker when the reader opened no other
+    /// compressed image.
     ///
-    /// The reader keeps the tile index of each compressed image it opened, this one's
-    /// read when the handle was made, and what its buffers grow to — a section's shape
-    /// and tile rows, the rows and heap cells of the tiles a section touches, a stream's
-    /// copy of the whole data unit — each to the largest read's, counted whole where it
-    /// must grow past what it holds now, as a buffer that grows holds its old block while
-    /// it moves. The handle holds a
-    /// compressed image's tile grid, and while a read runs its decode: a wave of
-    /// narrowed tiles and a set of tile buffers for each worker that takes a run of the
-    /// tiles. A plain image's view holds no more than its section's shape. The figure
-    /// counts the workers of the pool this is called on, and holds when no parallel loop
-    /// runs the views: a view in a loop's body starts its decode's loops inside it, and a
-    /// worker waiting on them takes other runs on its stack, each with a set.
+    /// The reader keeps each opened compressed image's tile index and its buffers, grown to the
+    /// largest read's and counted whole where they must grow, as a growing buffer holds its old
+    /// block while it moves. The handle holds a compressed image's tile grid and, while a read
+    /// runs, its decode: a wave of narrowed tiles and a set of tile buffers for each worker. A
+    /// plain image's view holds no more than its section's shape. The figure counts the workers
+    /// of the pool this is called on, and holds when no parallel loop runs the views: a view in a
+    /// loop's body starts its decode's loops inside it, and a worker waiting on them takes other
+    /// runs on its stack, each with a set.
     pub fn view_bytes<'g>(
         &self,
         regions: impl IntoIterator<Item = Region<'g>>,
@@ -309,11 +298,9 @@ impl<'r, S: Source> ImageReader<'r, S> {
         })
     }
 
-    /// The most heap [`finish`](Self::finish) adds to the reader, a bound: a stream's
-    /// staging buffer grown to one chunk of what the reads did not sum, at most 1 MiB and
-    /// at most the padded unit, counted whole when it grows past what it holds now, as a
-    /// buffer that grows holds its old block while it moves; nothing for a resident
-    /// source, which the finish borrows.
+    /// The most heap [`finish`](Self::finish) adds to the reader, a bound: a stream's staging
+    /// buffer grown to one chunk of what the reads did not sum, at most 1 MiB and at most the
+    /// padded unit, counted whole where it grows; nothing for a resident source.
     pub fn finish_bytes(&self) -> u64 {
         let data = &self.fetcher.data;
         if data.is_resident() {
@@ -408,8 +395,7 @@ impl<'r, S: Source> ImageReader<'r, S> {
         let runs = match region {
             Region::All => {
                 // With PCOUNT = 0 and GCOUNT = 1, `HduKind::data_bytes` sized the unit as
-                // `elem · Π(axes)` — an invariant between the scan and the geometry, not a
-                // runtime failure mode.
+                // `elem · Π(axes)`: an invariant between the scan and the geometry.
                 debug_assert!(
                     self.image
                         .byte_len()
@@ -481,12 +467,11 @@ impl<S: Source> Fetcher<'_, S> {
 
 #[cfg(feature = "compression")]
 impl Compressed<'_> {
-    /// What the compressed image holds for a run of views that needs `held`, its
-    /// section shape `shape`. The reader keeps the tile index and what the kept buffers
-    /// add. The handle holds the tile grid and, while a read runs, the larger of the
-    /// largest decode and the largest old block a kept buffer holds while it grows: a read
-    /// fetches its cells before it decodes them, and the decode of the read before is gone,
-    /// so the two never meet.
+    /// What the compressed image holds for a run of views that needs `held`, its section shape
+    /// `shape`: the reader keeps the tile index and what the kept buffers add; the handle holds
+    /// the tile grid and, while a read runs, the larger of the largest decode and the largest old
+    /// block a growing buffer holds. A read fetches its cells before it decodes them, and the
+    /// decode of the read before is gone, so the two never meet.
     fn held_bytes(&self, held: &HeldBytes, shape: GrowthBytes) -> ViewBytes {
         let buffers = [
             shape,
@@ -537,7 +522,6 @@ struct HeldBytes {
 }
 
 impl HeldBytes {
-    /// The buffers of `reader` as they stand, before the views.
     const fn new<S: Source>(reader: &ImageReader<'_, S>) -> Self {
         let fetcher = &reader.fetcher;
         Self {
@@ -611,7 +595,6 @@ struct GrowthBytes {
 }
 
 impl Growth {
-    /// A buffer that holds `capacity` elements before the views.
     const fn from(capacity: usize) -> Self {
         Self {
             start: capacity,

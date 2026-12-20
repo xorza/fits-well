@@ -1,4 +1,4 @@
-//! [`CelestialCoordinate`]: a celestial coordinate pair.
+//! [`CelestialCoordinate`].
 
 /// A celestial coordinate pair in degrees, as
 /// [`NativeRotation::to_celestial`](crate::world_coordinates::native_rotation::NativeRotation::to_celestial)

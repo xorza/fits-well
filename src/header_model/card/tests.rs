@@ -18,12 +18,10 @@ fn reparse(bytes: &[u8; CARD_SIZE]) -> Record {
     }
 }
 
-/// The record `bytes` parse to, as the first of a header.
 fn record(bytes: &[u8; CARD_SIZE]) -> ParsedRecord {
     ParsedRecord::parse(bytes, 1, &mut Vec::new())
 }
 
-/// The repairs the parse of `text` makes.
 fn repairs(text: &str) -> Vec<RepairKind> {
     let mut repairs = Vec::new();
     ParsedRecord::parse(&cards::card_bytes(text), 1, &mut repairs);
@@ -39,14 +37,12 @@ impl Record {
         }
     }
 
-    /// The record's name as text, `""` for none.
     fn name_text(&self) -> String {
         self.view()
             .name()
             .map_or_else(String::new, |name| name.to_string())
     }
 
-    /// A valued record's comment, or a commentary record's text.
     fn text(&self) -> Option<&str> {
         match self {
             Self::Commentary { text, .. } => text.as_deref(),
@@ -55,7 +51,6 @@ impl Record {
     }
 }
 
-/// One record: the card's checks, then its single-record rendering.
 fn render(card: &Record) -> Result<[u8; CARD_SIZE]> {
     validate_contents(card)?;
     render_one(card)
@@ -67,9 +62,8 @@ fn render_records(card: &Record) -> Vec<[u8; CARD_SIZE]> {
     bytes.as_chunks::<CARD_SIZE>().0.to_vec()
 }
 
-/// Complex integer parts past `i64` keep their exact decimals. A header reads both
-/// complex forms as a pair, the integer parts as reals, and refuses another type by name;
-/// an absent one is absent, unless it is required.
+/// Complex integer parts past `i64` keep their exact decimals. A header reads both complex
+/// forms as a pair, refuses another type by name, and an absent one is absent unless required.
 #[test]
 fn complex_values_keep_exact_parts_and_read_as_pairs() {
     let exact = parse("CPLXBIG = (9223372036854775808, -9223372036854775809)");
@@ -127,7 +121,6 @@ fn classifies_end_and_commentary_cards() {
     assert_matches!(history, Record::Commentary { .. });
     assert_eq!(history.name_text(), "HISTORY");
 
-    // Blank-keyword commentary card.
     let blank = parse("         free annotation");
     assert_matches!(blank, Record::Commentary { .. });
     assert_eq!(blank.name_text(), "");
@@ -140,9 +133,9 @@ fn commentary_text_starting_with_equals_is_not_misread_as_a_value() {
     assert!(card.value().is_none());
 }
 
-/// A non-ASCII byte in the name names nothing, and one in a value spoils it: both
-/// keep the record malformed, with no panic in slicing a multibyte character. One in
-/// a comment or commentary text reads as `?`, a repair.
+/// A non-ASCII byte in the name names nothing and one in a value spoils it; both keep the
+/// record malformed, with no panic slicing a multibyte character. One in a comment or
+/// commentary text reads as `?`, a repair.
 #[test]
 fn non_ascii_bytes_mark_or_repair_a_record_by_their_place() {
     // A valid-UTF-8 multibyte é (0xC3 0xA9) straddling the name field's end.
@@ -183,8 +176,8 @@ fn non_ascii_bytes_mark_or_repair_a_record_by_their_place() {
     assert_eq!(reparse(&in_history).text(), Some("reduced?"));
 }
 
-/// cfitsio and astropy read a lowercase name as its keyword, and a value after an
-/// `=` placed early or with no blank after it; each is a repair.
+/// cfitsio and astropy read a lowercase name as its keyword, and a value after an `=` placed
+/// early or with no blank after it; each is a repair.
 #[test]
 fn repairs_a_lowercase_name_and_a_misplaced_value_indicator() {
     assert_eq!(parse("object  = 'x'"), parse("OBJECT  = 'x'"));
@@ -231,8 +224,8 @@ fn repairs_a_lowercase_name_and_a_misplaced_value_indicator() {
     );
 }
 
-/// `HIERARCH name = value` reads its name to the `=` and its value and comment in free
-/// format, of every value type; one with no `=` stays commentary.
+/// `HIERARCH name = value` reads its name to the `=` and its value and comment in free format;
+/// one with no `=` stays commentary.
 #[test]
 fn reads_hierarch_records() {
     let name = |text: &str| text.parse::<HierarchName>().unwrap();
@@ -291,8 +284,8 @@ fn reads_hierarch_records() {
     );
 }
 
-/// A HIERARCH record keeps the blank before its `=` unless the record needs that byte,
-/// as cfitsio and astropy write it, and refuses a comment that does not fit.
+/// A HIERARCH record keeps the blank before its `=` unless the record needs that byte, and
+/// refuses a comment that does not fit.
 #[test]
 fn writes_hierarch_records() {
     let card = |name: &str, value: Value, comment: Option<&str>| Record::Hierarch {
@@ -349,8 +342,7 @@ fn parses_a_continue_record() {
     );
 }
 
-/// A record named `END` ends the header; bytes other than blanks after the name are a
-/// repair, as cfitsio and astropy read it.
+/// A record named `END` ends the header; non-blank bytes after the name are a repair.
 #[test]
 fn end_ends_the_header_and_its_stray_bytes_are_a_repair() {
     assert_eq!(record(&cards::card_bytes("END")), ParsedRecord::End);
@@ -369,8 +361,7 @@ fn end_ends_the_header_and_its_stray_bytes_are_a_repair() {
 
 #[test]
 fn long_string_splits_into_a_continue_chain() {
-    // A value too long for one record, with embedded quotes that must not be split
-    // across a record boundary.
+    // A value too long for one record, with embedded quotes that must not be split.
     let value = format!("{}'q'{}", "a".repeat(60), "b".repeat(60));
     let card = Record::Valued {
         keyword: Keyword::new("LONGSTR"),
@@ -378,9 +369,9 @@ fn long_string_splits_into_a_continue_chain() {
         comment: Some("trailing note".into()),
     };
     let records = render_records(&card);
-    // The 123 characters escape to 125. The first record takes 67 of them, ending
-    // after the doubled quotes and two b's, and the second the other 58. The
-    // comment does not fit beside those, so an empty third piece carries it.
+    // The 123 characters escape to 125. The first record takes 67 of them, ending after the
+    // doubled quotes and two b's, and the second the other 58. The comment does not fit beside
+    // those, so an empty third piece carries it.
     let records: Vec<&str> = records
         .iter()
         .map(|record| str::from_utf8(record).unwrap().trim_end())
@@ -445,8 +436,7 @@ fn short_string_renders_to_a_single_record() {
 
 #[test]
 fn non_finite_reals_are_refused_on_read() {
-    // §4.2.4 has no inf/NaN value form; Rust's float parser would accept them (and
-    // an overflowing magnitude yields inf), so the reader must reject them.
+    // §4.2.4 has no inf/NaN form; Rust's float parser accepts them, so the reader must reject.
     for token in ["inf", "Infinity", "nan", "-inf", "1E400"] {
         let card = format!("BADREAL = {token}");
         assert_matches!(
@@ -475,10 +465,10 @@ fn render_refuses_a_non_finite_real() {
     );
 }
 
-/// The value field of each kind as a render spells it, exactly: right-justified to column
-/// 30 except strings, an integral real gains `.0`, an extreme real takes the `E` form, an
-/// integer past `i64` keeps its exact decimal, a string pads to 8 characters once its quotes
-/// are doubled, and the null string and a string of blanks keep apart.
+/// The value field of each kind as a render spells it: right-justified to column 30 except
+/// strings, an integral real gains `.0`, an extreme real takes the `E` form, an integer past
+/// `i64` keeps its decimal, a string pads to 8 characters once quotes are doubled, and the
+/// null string and a string of blanks stay apart.
 fn canonical_fields() -> Vec<(Value, String)> {
     let right = |text: &str| format!("{text:>20}");
     let integer = |text: &str| Value::Integer(FitsInteger::parse(text).unwrap());
@@ -543,9 +533,8 @@ fn every_value_kind_renders_its_fixed_format_field() {
 }
 
 /// Each canonical field parses to its value, and so does each other spelling the standard
-/// allows: a real's trailing zeros, a `D` or `E` exponent, an unpadded string, a string's
-/// leading blanks, and a complex pair of an integer and a real, which widens. A slash in a
-/// string is no comment boundary, and the comment after the value is kept.
+/// allows: trailing zeros, a `D` or `E` exponent, an unpadded string, leading blanks, and a
+/// complex pair of an integer and a real. A slash in a string is no comment boundary.
 #[test]
 fn every_value_field_parses_to_its_value() {
     let other_spellings = [
@@ -570,9 +559,8 @@ fn every_value_field_parses_to_its_value() {
     assert_eq!(reparse(&render(&commentary).unwrap()), commentary);
 }
 
-/// Each substring holds at most 67 characters once quotes are doubled, and a
-/// doubled quote never straddles two: 66 letters and a quote need 68, so the quote
-/// opens the next substring.
+/// Each substring holds at most 67 characters once quotes are doubled, and a doubled quote
+/// never straddles two: 66 letters and a quote need 68, so the quote opens the next substring.
 #[test]
 fn long_string_splits_at_67_escaped_characters() {
     let pieces = |text: &str| -> Vec<String> {

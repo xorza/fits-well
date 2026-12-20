@@ -50,7 +50,6 @@ use source::StreamSource;
 /// from headers alone (no data is read); data units are fetched on demand.
 #[derive(Debug)]
 pub struct FitsReader<S> {
-    /// The scanned HDU records; exposed read-only via [`FitsReader::hdus`].
     pub(crate) hdus: Hdus,
     data: DataSource<S>,
     scratch: Scratch,
@@ -75,46 +74,40 @@ struct Scratch {
     column_mask: Vec<bool>,
 }
 
-/// A [`FitsReader`] over a seeking byte source (`Read + Seek`, e.g. a `File`) — the
-/// type [`FitsReader::open`] returns. A friendlier name for `FitsReader<StreamSource<R>>`.
+/// A [`FitsReader`] over a seeking byte source (`Read + Seek`, e.g. a `File`), as
+/// [`FitsReader::open`] returns.
 pub type StreamReader<R> = FitsReader<StreamSource<R>>;
 
-/// A [`FitsReader`] over an in-memory byte slice — the type [`FitsReader::from_bytes`]
-/// returns. The lifetime is that of the borrowed bytes.
+/// A [`FitsReader`] over an in-memory byte slice, as [`FitsReader::from_bytes`] returns.
 pub type SliceReader<'a> = FitsReader<SliceSource<'a>>;
 
 impl<R: Read + Seek> FitsReader<StreamSource<R>> {
-    /// Open a seekable byte source (file, cursor). Data units are copied into the
-    /// reader's scratch on demand; for an in-memory file prefer
-    /// [`FitsReader::from_bytes`], which decodes straight from the bytes.
+    /// Open a seekable byte source (file, cursor). Data units are copied into the reader's
+    /// scratch on demand; for an in-memory file prefer [`FitsReader::from_bytes`].
     pub fn open(source: R) -> Result<Self> {
         Self::from_source(StreamSource::new(source)?)
     }
 
-    /// Consume the reader and recover the underlying seekable input.
     pub fn into_inner(self) -> R {
         self.data.into_source().into_inner()
     }
 }
 
 impl<'a> FitsReader<SliceSource<'a>> {
-    /// Open an in-memory FITS file — the whole thing as a byte slice: bytes already in
-    /// RAM, or a memory map the caller holds, which is how to read a mapped file. Data
-    /// units decode straight from the borrowed bytes with no staging copy, and no
-    /// scratch allocation.
+    /// Open an in-memory FITS file: bytes already in RAM, or a memory map the caller holds. Data
+    /// units decode straight from the borrowed bytes, with no staging copy.
     pub fn from_bytes(bytes: &'a [u8]) -> Result<Self> {
         FitsReader::from_source(SliceSource::new(bytes))
     }
 
-    /// Consume the reader and recover the original borrowed byte slice.
     pub fn into_bytes(self) -> &'a [u8] {
         self.data.into_source().into_bytes()
     }
 }
 
 impl<S: Source> FitsReader<S> {
-    /// Scan the whole HDU sequence, parsing every header and recording the byte
-    /// range of each data unit — without reading any data.
+    /// Scan the whole HDU sequence, parsing every header and recording each data unit's byte
+    /// range, without reading data.
     fn from_source(mut source: S) -> Result<Self> {
         let hdus = Hdus::scan(&mut source)?;
         Ok(Self {
@@ -126,9 +119,9 @@ impl<S: Source> FitsReader<S> {
         })
     }
 
-    /// The scanned HDU records, read-only and in file order — each carrying its
-    /// parsed [`Header`](crate::header::Header) and [`HduKind`]. Every read names its
-    /// HDU with an [`HduSelector`]: an index into this slice, `"SCI"`, or `("SCI", 2)`.
+    /// The scanned HDU records in file order, each with its parsed header and [`HduKind`]. Every
+    /// read names its HDU with an [`HduSelector`]: an index into this slice, `"SCI"`, or
+    /// `("SCI", 2)`.
     pub fn hdus(&self) -> &[Hdu] {
         self.hdus.as_slice()
     }
@@ -148,20 +141,16 @@ impl<S: Source> FitsReader<S> {
         self.hdus.defect()
     }
 
-    /// Every HDU [`FitsReader::image`] can read as an image: image extensions,
-    /// tiled-compressed images, and a non-empty primary array (an empty `NAXIS = 0`
-    /// primary is a container, not an image, and is skipped). The first image is
-    /// `images().next()`, and its [`Hdu::index`] selects it.
+    /// Every HDU [`FitsReader::image`] can read as an image: image extensions, tiled-compressed
+    /// images, and a non-empty primary array (an empty `NAXIS = 0` primary is a container and is
+    /// skipped). `images().next()` is the first, and its [`Hdu::index`] selects it.
     pub fn images(&self) -> impl Iterator<Item = &Hdu> + '_ {
         self.hdus.images()
     }
 
-    /// Read the raw, still-encoded (big-endian, unscaled) data unit into a fresh,
-    /// caller-owned buffer: its [`Hdu::data_bytes`](Hdu#structfield.data_bytes), without
-    /// the block fill after them.
-    ///
-    /// For an image, [`FitsReader::image`] reads into the caller's buffer or an owned image
-    /// instead.
+    /// Read the raw, still-encoded (big-endian, unscaled) data unit, without its block fill, into
+    /// a fresh buffer. For an image, [`FitsReader::image`] reads into the caller's buffer or an
+    /// owned image instead.
     pub fn read_data_unit<'h>(&mut self, hdu: impl Into<HduSelector<'h>>) -> Result<Vec<u8>> {
         let hdu = self.hdus.select(hdu.into())?;
         self.data.data_unit(hdu)
@@ -329,13 +318,11 @@ impl<S: Source> FitsReader<S> {
         cell.read(&mut self.data.unit(hdu))
     }
 
-    /// Parse an image HDU's WCS and resolve any standard `-TAB` coordinate arrays from
-    /// their referenced `BINTABLE` extensions, plain or tiled-compressed. Header-only WCS
-    /// descriptions use the same path as [`Wcs::from_header`]; this method is required
-    /// for `-TAB` because its coordinate values and optional index vectors live outside
-    /// the source header. It resolves `-TAB` for an image header only: a binary table's
-    /// own coordinate columns are not read here. A `-TAB` extension the file does not
-    /// hold is [`FitsError::HduNotFound`].
+    /// Parse an image HDU's WCS and resolve its standard `-TAB` coordinate arrays from their
+    /// `BINTABLE` extensions, plain or tiled-compressed. A header-only WCS takes the same path as
+    /// [`Wcs::from_header`]; this method is needed for `-TAB` because its values live outside the
+    /// header. Only an image header is resolved. A `-TAB` extension the file does not hold is
+    /// [`FitsError::HduNotFound`].
     pub fn read_wcs<'h>(
         &mut self,
         hdu: impl Into<HduSelector<'h>>,

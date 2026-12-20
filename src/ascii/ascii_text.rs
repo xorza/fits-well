@@ -13,7 +13,6 @@ pub struct AsciiText {
 }
 
 impl AsciiText {
-    /// The number of rows.
     pub const fn len(&self) -> usize {
         self.defined.len()
     }

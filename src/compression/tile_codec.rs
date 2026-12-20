@@ -9,8 +9,8 @@ use crate::compression::plane::IntBitpix;
 use crate::compression::{gzip, hcompress, nocompress, plio, rice};
 use crate::fits_error::{CompressionFeature, FitsError, Result};
 
-/// A tile codec with the parameters its streams take (§10.4). Every image, float,
-/// null-mask and table tile encodes and decodes through it, and the bench too.
+/// A tile codec with the parameters its streams take (§10.4). Every image, float, null-mask and
+/// table tile goes through it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum TileCodec {
     /// `GZIP_1` at a deflate level.
@@ -36,10 +36,9 @@ pub(super) enum TileSamples<'a> {
     Bytes(&'a [u8]),
 }
 
-/// What a codec needs of a tile besides its samples: its shape, fastest axis first;
-/// the integer type of its samples' width, which lays their bytes out, shuffles them
-/// for `GZIP_2` and types them for `RICE_1`; and the value a null sample takes, if one
-/// does.
+/// What a codec needs of a tile besides its samples: its shape, fastest axis first; the integer
+/// type of its samples' width, which lays out their bytes, shuffles them for `GZIP_2` and types
+/// them for `RICE_1`; and the value a null sample takes, if any.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Tile<'a> {
     pub(super) shape: &'a [usize],
@@ -47,9 +46,7 @@ pub(super) struct Tile<'a> {
     pub(super) blank: Option<i64>,
 }
 
-/// The workspaces a codec reuses across tiles, each with the output it lends: the
-/// integers a decode gives, the stream PLIO and NOCOMPRESS encode into, and the
-/// streams and planes of the codecs' own workspaces.
+/// The workspaces a codec reuses across tiles, each with the output it lends.
 #[derive(Debug, Default)]
 pub(super) struct CodecScratch {
     ints: Vec<i64>,
@@ -71,7 +68,6 @@ pub(super) struct CodecCapacities {
 }
 
 impl CodecCapacities {
-    /// Room for both `self` and `other`.
     pub(super) fn max(self, other: Self) -> Self {
         Self {
             decoded: self.decoded.max(other.decoded),
@@ -81,7 +77,6 @@ impl CodecCapacities {
         }
     }
 
-    /// The heap bytes the buffers take.
     pub(super) const fn heap_bytes(&self) -> usize {
         self.decoded * size_of::<i64>()
             + self.bytes
@@ -91,7 +86,7 @@ impl CodecCapacities {
 }
 
 impl CodecScratch {
-    /// Grow the buffers to `capacities`, no room past them.
+    /// Grow the buffers to exactly `capacities`.
     pub(super) fn reserve(&mut self, capacities: &CodecCapacities) -> Result<()> {
         allocation::try_grow_to(&mut self.decoded, capacities.decoded)?;
         allocation::try_grow_to(&mut self.bytes, capacities.bytes)?;
@@ -144,9 +139,9 @@ impl<'a> TileSamples<'a> {
 }
 
 impl TileCodec {
-    /// The codec `name` spells in `ZCMPTYPE`, `ZMASKCMP` or `ZCTYPn`, with the defaults
-    /// of Table 37 until its parameters are read: 32-sample blocks of 4-byte RICE
-    /// samples, no PLIO offset, and HCOMPRESS with no smoothing.
+    /// The codec `name` spells in `ZCMPTYPE`, `ZMASKCMP` or `ZCTYPn`, with Table 37's defaults
+    /// until its parameters are read: 32-sample blocks of 4-byte RICE samples, no PLIO offset,
+    /// no HCOMPRESS smoothing.
     pub(super) fn parse(name: &str) -> Result<Self> {
         Ok(match name {
             "GZIP_1" => Self::Gzip1 {
@@ -188,8 +183,8 @@ impl TileCodec {
         }
     }
 
-    /// Whether a float image's tiles may be stored losslessly with this codec: the
-    /// gzip codecs alone, as cfitsio takes it (`imcomp_init_table`).
+    /// Whether float tiles may be stored losslessly with this codec: the gzip codecs alone, as
+    /// in cfitsio's `imcomp_init_table`.
     pub(super) const fn stores_lossless_floats(self) -> bool {
         matches!(self, Self::Gzip1 { .. } | Self::Gzip2 { .. })
     }
@@ -206,8 +201,7 @@ impl TileCodec {
         }
     }
 
-    /// The element type of the stream's array, its `TFORMn` letter and size: PLIO's are
-    /// i16 words, every other codec's bytes.
+    /// The stream's element type, `TFORMn` letter and size: i16 words for PLIO, bytes otherwise.
     pub(super) const fn stream_kind(self) -> ElementKind {
         match self {
             Self::Plio(_) => ElementKind::I16,
@@ -215,9 +209,8 @@ impl TileCodec {
         }
     }
 
-    /// Encode `samples`, one tile `tile` describes, and lend its stream from `scratch`,
-    /// or for `NOCOMPRESS`, whose stream is the samples' big-endian bytes, the bytes
-    /// themselves.
+    /// Encode `samples`, one tile `tile` describes, lending the stream from `scratch` (for
+    /// `NOCOMPRESS`, the samples' big-endian bytes themselves).
     pub(super) fn encode<'s>(
         self,
         tile: Tile<'_>,
@@ -303,8 +296,7 @@ impl TileCodec {
         })
     }
 
-    /// Decode `stream`, one tile `tile` describes, and lend its integer samples from
-    /// `scratch`, which a caller may swap out for a buffer of its own.
+    /// Decode `stream`, one tile `tile` describes, lending its integer samples from `scratch`.
     pub(super) fn decode_ints<'s>(
         self,
         tile: Tile<'_>,
@@ -334,8 +326,7 @@ impl TileCodec {
         Ok(&mut scratch.decoded)
     }
 
-    /// Decode `stream`, one tile `tile` describes, and lend its samples' big-endian
-    /// bytes.
+    /// Decode `stream`, one tile `tile` describes, lending its samples' big-endian bytes.
     pub(super) fn decode_bytes<'s>(
         self,
         tile: Tile<'_>,
@@ -373,7 +364,6 @@ impl TileCodec {
     }
 }
 
-/// Encoded tiles for the decode tests.
 #[cfg(test)]
 pub(crate) mod internals {
     use crate::compression::plane::IntBitpix;
@@ -381,7 +371,6 @@ pub(crate) mod internals {
     use crate::compression::tile_codec::{CodecScratch, Tile, TileCodec, TileSamples};
 
     impl TileCodec {
-        /// The codec `name` spells, its `RICE_1` samples `width` wide.
         pub(crate) fn named(name: &str, width: IntBitpix) -> Self {
             match Self::parse(name).unwrap() {
                 Self::Rice(rice::Codec { blocksize, .. }) => Self::Rice(rice::Codec {
@@ -408,7 +397,6 @@ pub(crate) mod internals {
             .to_vec()
         }
 
-        /// The bytes `raw`, one tile of single-byte samples, encoded.
         pub(crate) fn encoded_bytes(self, raw: &[u8]) -> Vec<u8> {
             let tile = Tile {
                 shape: &[raw.len()],
@@ -420,7 +408,6 @@ pub(crate) mod internals {
                 .to_vec()
         }
 
-        /// The `len` single-byte samples of `stream`, decoded.
         pub(crate) fn decoded_bytes(self, stream: &[u8], len: usize) -> Vec<u8> {
             let tile = Tile {
                 shape: &[len],

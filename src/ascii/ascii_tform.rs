@@ -5,10 +5,9 @@ use std::str::FromStr;
 
 use crate::fits_error::{FitsError, Result};
 
-/// The `TFORMn` of an ASCII-table column (§7.2.5): its type and field width, and for a
-/// float column the form and the digits after the decimal point. The reader holds it
-/// for each column and the writer writes it, so the `F`, `E` or `D` letter a table was
-/// written with reads back.
+/// The `TFORMn` of an ASCII-table column (§7.2.5): its type and field width, and for a float
+/// column the form and the digits after the decimal point. Kept so the `F`, `E` or `D` letter
+/// a table was written with reads back.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AsciiTform {
     /// `Aw` — character string.

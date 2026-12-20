@@ -27,7 +27,6 @@ pub struct Schema {
 }
 
 impl Schema {
-    /// Parse the complete binary-table schema without touching its data unit.
     pub fn parse(header: &Header) -> Result<Self> {
         Self::parse_columns(header, ValueKeywords::Read)
     }
@@ -131,10 +130,9 @@ impl Schema {
         self.extent.row_len
     }
 
-    /// The index of the first column whose `TTYPEn` matches `name`, compared
-    /// case-insensitively per §6.7. Resolvable from the header alone, so a caller
-    /// holding only a [`Hdu::table_schema`](crate::io::Hdu::table_schema) can locate a column
-    /// without reading the data unit.
+    /// The index of the first column whose `TTYPEn` matches `name`, case-insensitively (§6.7).
+    /// Resolves from the header alone, so a [`Hdu::table_schema`](crate::io::Hdu::table_schema)
+    /// caller needs no data unit.
     pub fn column_index(&self, name: &str) -> Result<Option<usize>> {
         column::index_of(&self.columns, name)
     }

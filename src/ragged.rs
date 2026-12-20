@@ -17,12 +17,10 @@ pub struct Ragged<V> {
 /// The values a [`Ragged`] holds in one buffer, which lend a run of themselves as one
 /// row: a `Vec`'s slice, a string's `str`, a column's `ColumnView`.
 pub trait RowValues {
-    /// One row, borrowed.
     type Row<'a>
     where
         Self: 'a;
 
-    /// The number of values.
     fn len(&self) -> usize;
 
     fn is_empty(&self) -> bool {
@@ -40,7 +38,6 @@ pub trait RowValues {
 }
 
 impl<V> Ragged<V> {
-    /// The number of rows.
     pub const fn len(&self) -> usize {
         self.ends.len()
     }

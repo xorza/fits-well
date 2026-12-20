@@ -47,8 +47,7 @@ fn multi_block_header_scan_keeps_geometric_spare_capacity() {
 
 /// The HDUs of each fixture, each one's kind, data offset and padded data length: a single
 /// image, a random-groups primary then a binary table, and a primary with no data then a
-/// binary table. Each header sum covers the bytes from the end of the HDU before to its
-/// data, and the last data unit ends at the end of the file.
+/// binary table. Each header sum covers the bytes from the end of the HDU before to its data.
 #[test]
 fn each_fixture_scans_to_its_exact_layout() {
     for (fixture, layout) in [
@@ -104,9 +103,8 @@ fn each_fixture_scans_to_its_exact_layout() {
 
 #[test]
 fn trailing_special_records_and_partial_blocks_are_ignored() {
-    // A valid single-HDU file, then §3.5 special records / §3.6 trailing fill and
-    // partial blocks appended — none carrying an `END`. The reader must still find
-    // exactly the one real HDU and not error on the trailing bytes.
+    // A valid single-HDU file, then §3.5 special records / §3.6 trailing fill and partial blocks
+    // appended, none with an `END`. The reader must find exactly the one real HDU.
     let mut bytes = Fixture::Uit.bytes().to_vec();
     bytes.extend(iter::repeat_n(0u8, BLOCK_SIZE)); // trailing all-zero fill block
     bytes.extend(iter::repeat_n(b'x', BLOCK_SIZE)); // a special record (no END)
@@ -115,8 +113,8 @@ fn trailing_special_records_and_partial_blocks_are_ignored() {
     assert_eq!(f.hdus().len(), 1);
     assert_eq!(f.hdus[0].kind, HduKind::Primary);
 
-    // A special block may legally contain a canonical END-shaped card later in
-    // the block. Its first card is not XTENSION, so none of it is an HDU header.
+    // A special block may hold an END-shaped card later; its first card is not XTENSION, so
+    // none of it is an HDU header.
     let mut bytes = Fixture::Uit.bytes().to_vec();
     bytes.extend_from_slice(&cards::fits_file(
         &["COMMENT special records", "BITPIX  = 8", "NAXIS   = 0"],
@@ -127,8 +125,8 @@ fn trailing_special_records_and_partial_blocks_are_ignored() {
     assert_eq!(f.hdus[0].kind, HduKind::Primary);
 }
 
-/// An `END` record with stray bytes after its name still ends the header: the file
-/// opens, and the header reports the repair.
+/// An `END` record with stray bytes after its name still ends the header; the header reports
+/// the repair.
 #[test]
 fn end_record_with_stray_bytes_ends_the_header() {
     let mut file = cards::records(&[
@@ -151,8 +149,7 @@ fn end_record_with_stray_bytes_ends_the_header() {
 
 #[test]
 fn malformed_image_pcount_is_refused_not_panicked() {
-    // A primary array with PCOUNT=5 is non-conforming (§4.3): an error, not a
-    // panic in the data-extent arithmetic.
+    // A primary array with PCOUNT=5 is non-conforming (§4.3): an error, not a panic.
     let bytes = cards::fits_file(
         &[
             "SIMPLE  = T",
@@ -182,8 +179,8 @@ fn content_before_any_valid_hdu_is_refused() {
     );
 }
 
-/// A file starts with a primary HDU whose header sizes it: an empty file, an extension
-/// first, and a primary without `NAXIS` fail the open.
+/// A file starts with a primary HDU whose header sizes it: an empty file, an extension first,
+/// and a primary without `NAXIS` fail the open.
 #[test]
 fn file_must_start_with_a_sized_primary_hdu() {
     assert_matches!(
@@ -294,8 +291,7 @@ fn hdu_selectors_find_hdus_by_index_name_version_and_level() {
     let mut header = cards::structural(None, 8, &[]);
     header.set_internal(keywords::EXTNAME, 7);
     let bytes = memory::written(|w| w.write_raw_hdu(&header, &[]));
-    // An `EXTNAME` that is no text names nothing, not even the primary's default, and
-    // fails no lookup.
+    // An `EXTNAME` that is no text names nothing, not even the primary's default.
     let malformed = bytes.slice();
     assert_matches!(
         malformed.hdus()[0].extname(),

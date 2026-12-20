@@ -10,10 +10,9 @@ use crate::header_model::keywords;
 use crate::image_model::scaling::Scaling;
 use std::iter;
 
-/// One column of a binary table: its `TFORMn` format, the keywords both table forms read
-/// (name, unit, `TSCALn`, `TZEROn`, `TNULLn`, `TDISPn`), its `TDIMn`, and its byte offset
-/// within a row. A keyword whose value did not read is kept as its defect: its accessor and
-/// each read that needs it fail, and the column's other reads do not.
+/// One column of a binary table: its `TFORMn` format, the keywords both table forms read, its
+/// `TDIMn`, and its byte offset within a row. A keyword whose value did not read is kept as
+/// its defect, failing its accessor and each read that needs it.
 #[derive(Debug)]
 pub struct Column {
     pub tform: Tform,
@@ -21,8 +20,7 @@ pub struct Column {
     pub(crate) tdim: Keyed<Option<Vec<usize>>>,
     /// The column's 1-based number, the `n` of its keywords.
     pub(crate) number: usize,
-    /// Byte offset of this column from the start of a row: the sum of the widths
-    /// before it, so derived and not public.
+    /// Byte offset from the start of a row, the sum of the widths before it; derived, so private.
     pub(crate) byte_offset: usize,
 }
 
@@ -62,7 +60,6 @@ impl Named for Column {
 }
 
 impl Column {
-    /// Byte offset of this column from the start of a row.
     pub const fn byte_offset(&self) -> usize {
         self.byte_offset
     }
@@ -77,14 +74,12 @@ impl Column {
         self.keywords.unit()
     }
 
-    /// `TSCALn`, 1 when absent; applied by
-    /// [`ColumnReader::physical_into`](crate::table::ColumnReader::physical_into).
+    /// `TSCALn`, 1 when absent.
     pub fn tscale(&self) -> Result<f64> {
         self.keywords.tscale()
     }
 
-    /// `TZEROn`, 0 when absent; applied by
-    /// [`ColumnReader::physical_into`](crate::table::ColumnReader::physical_into).
+    /// `TZEROn`, 0 when absent.
     pub fn tzero(&self) -> Result<f64> {
         self.keywords.tzero()
     }
@@ -94,8 +89,8 @@ impl Column {
         Ok(self.keywords.tnull()?.copied())
     }
 
-    /// The `TDIMn` array shape (e.g. `'(4,4)'` → `[4, 4]`), if declared — reshapes the
-    /// `repeat` elements of each row into a multidimensional array (§7.3.2).
+    /// The `TDIMn` array shape (`'(4,4)'` → `[4, 4]`), if declared; it reshapes each row's
+    /// `repeat` elements (§7.3.2).
     pub fn tdim(&self) -> Result<Option<&[usize]>> {
         match &self.tdim {
             Ok(shape) => Ok(shape.as_deref()),
@@ -130,8 +125,7 @@ impl Column {
         Ok(out)
     }
 
-    /// [`Column::decode_cells`] into `out`, whose buffer it reuses when `out` already
-    /// holds values of this column's type.
+    /// [`Column::decode_cells`] into `out`, reusing its buffer when it holds this column's type.
     pub(super) fn decode_cells_into<'a>(
         &self,
         cells: impl ExactSizeIterator<Item = &'a [u8]>,

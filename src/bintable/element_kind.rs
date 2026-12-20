@@ -118,8 +118,7 @@ impl ElementKind {
         Ok(out)
     }
 
-    /// [`ElementKind::decode_cells`] into `out`, whose buffer it reuses when `out` already
-    /// holds values of this kind.
+    /// [`ElementKind::decode_cells`] into `out`, reusing its buffer when it holds this kind.
     pub(super) fn decode_cells_into<'a, I: Iterator<Item = Cell<'a>>>(
         self,
         cells: I,
@@ -231,14 +230,13 @@ impl ElementKind {
         }
     }
 
-    /// Whether this kind is `C` or `M`.
     pub(super) const fn is_complex(self) -> bool {
         matches!(self, Self::ComplexF32 | Self::ComplexF64)
     }
 
-    /// Decode `cells`, which hold `capacity` elements in all, to the physical `f64`
-    /// plane, as an image's samples decode: `TZEROn + TSCALn × raw`, mapping integers
-    /// equal to `TNULLn` to `NaN`.
+    /// Decode `cells`, holding `capacity` elements in all, to the physical `f64` plane as an
+    /// image's samples decode: `TZEROn + TSCALn × raw`, integers equal to `TNULLn` mapped to
+    /// `NaN`.
     ///
     /// # Panics
     /// For a non-numeric kind, which the caller refuses first.

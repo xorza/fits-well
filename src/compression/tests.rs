@@ -124,8 +124,8 @@ fn table_tile_rows_follow_the_config_and_cfitsio_default() {
     );
 }
 
-/// A tile shape has one extent per image axis, or one for a table's rows: another rank is
-/// refused, not taken as row tiles. An empty shape is the default.
+/// A tile shape has one extent per image axis, or one for a table's rows; another rank is
+/// refused. An empty shape is the default.
 #[test]
 fn tile_shape_of_another_rank_is_refused() {
     let image = Image::new(vec![4, 3], Data::I16(vec![0; 12]), Scaling::IDENTITY).unwrap();

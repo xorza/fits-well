@@ -194,7 +194,6 @@ impl<'a> WcsHeader<'a> {
         }
     }
 
-    /// The image-axis form of the primary description.
     pub(crate) fn image_header(&self) -> Header {
         self.header(Family::Image, None)
     }

@@ -28,9 +28,8 @@ fn writes_a_multi_hdu_image_file() {
     );
 }
 
-/// A scaling that is not finite names the first keyword at fault, in a binary column,
-/// fixed or variable-length, an ASCII column, integer or float, an image, and a
-/// tiled-compressed image.
+/// A scaling that is not finite names the first keyword at fault, in a binary column (fixed or
+/// variable-length), an ASCII column, an image and a tiled-compressed image.
 #[test]
 fn nonfinite_scaling_is_refused_before_output() {
     for [scale, zero] in NONFINITE {
@@ -109,9 +108,9 @@ fn image_round_trips_through_write_image_and_a_whole_read() {
 }
 
 /// Each unsigned constructor writes its offset as an exact `BZERO` at unit scale, and its
-/// extremes read back exactly through the unsigned view: `−2⁷` for `i8` in `BITPIX = 8`,
-/// and `2¹⁵`, `2³¹`, `2⁶³` for `u16`, `u32`, `u64`. `2⁶³` is written as the integer
-/// `9223372036854775808`, which a real's 17 significant digits would not spell.
+/// extremes read back exactly: `−2⁷` for `i8` in `BITPIX = 8`, and `2¹⁵`, `2³¹`, `2⁶³` for
+/// `u16`, `u32`, `u64`. `2⁶³` is written as the integer `9223372036854775808`, which a real's
+/// 17 significant digits would not spell.
 #[test]
 fn unsigned_images_write_their_exact_offset_and_read_back() {
     for (image, bitpix, offset, expected) in [
@@ -167,7 +166,6 @@ fn written_file_reads_back_with_matching_boundaries() {
     ]);
     let bytes = memory::written(|w| w.write_raw_hdu(&primary, &[0u8; 10]));
 
-    // Header block + one padded data block.
     assert_eq!(bytes.len(), 2 * BLOCK_SIZE);
 
     let f = bytes.stream();
@@ -176,8 +174,7 @@ fn written_file_reads_back_with_matching_boundaries() {
     assert_eq!(padded_len(f.hdus[0].data_bytes).unwrap(), BLOCK_SIZE as u64);
     assert_eq!(f.hdus[0].header.axes().unwrap(), vec![10]);
 
-    // An extension written first follows an empty primary: one header block, then the
-    // extension's header block and its one data block.
+    // An empty primary's header block, then the extension's header block and one data block.
     let extension = cards::from_card_lines(&[
         "XTENSION= 'IMAGE   '",
         "BITPIX  =                    8",
@@ -239,9 +236,8 @@ fn compressed_image_metadata_is_validated_before_automatic_primary() {
         Data::I64(vec![i64::MIN])
     );
 
-    // Only a 1×1 tile carries `i64::MIN` through HCOMPRESS, as any larger one takes its
-    // difference with a neighbour; a tile with no two extents above 1 has no HCOMPRESS
-    // plane, so it is refused.
+    // Only a 1×1 tile carries `i64::MIN` through HCOMPRESS, as a larger one takes a difference
+    // with a neighbour; a tile with no two extents above 1 has no HCOMPRESS plane and is refused.
     assert_matches!(
         memory::refused_before_output(|w| w.write_compressed_image(
             image.view(),

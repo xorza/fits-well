@@ -32,10 +32,9 @@ pub(super) struct ImageDecodePlan<'a> {
     pub(super) quantization: Option<FloatQuantization<'a>>,
 }
 
-/// Where a tile lies: its row of the compressed table, and its row of the image's tile
-/// grid, which drives the dither sequence and the scatter. They coincide for a
-/// whole-image decode and differ for a section, which reads only the table rows it
-/// intersects.
+/// Where a tile lies: its row of the compressed table, and its row of the image's tile grid,
+/// which drives the dither sequence and the scatter. They differ for a section, which reads
+/// only the table rows it intersects.
 #[derive(Debug, Clone, Copy)]
 struct TileRows {
     table: usize,
@@ -64,10 +63,9 @@ const fn threads() -> usize {
 }
 
 impl ImageDecodePlan<'_> {
-    /// The most a decode into the stored type `D` holds: of `count` tiles a section
-    /// touches, or of the whole image for `None`. A worker takes a run of the wave's
-    /// tiles or of the bands with a set of its own, which lives while it decodes the run;
-    /// no loop of the decode starts another, so a worker holds one set at a time.
+    /// The most a decode into the stored type `D` holds: of `count` tiles a section touches, or
+    /// of the whole image for `None`. A worker holds one set at a time, as no loop of the
+    /// decode starts another.
     pub(super) fn decode_capacities<D: DecodeSample>(
         &self,
         count: Option<usize>,
@@ -155,10 +153,9 @@ impl ImageDecodePlan<'_> {
 
     /// Decode every tile and scatter it into the full image plane.
     ///
-    /// The tiles at one index along the slowest axis write one band of the plane and
-    /// nothing else, so with enough bands for the workers each takes whole bands and
-    /// narrows its tiles straight into its own part of `out`. An image of fewer bands
-    /// decodes in waves.
+    /// Tiles at one index along the slowest axis write one band of the plane and nothing else,
+    /// so with enough bands each worker takes whole bands and narrows straight into its part of
+    /// `out`. An image of fewer bands decodes in waves.
     fn decode_image_into<D: DecodeSample, O: Copy + Send>(
         &self,
         out: &mut [O],
@@ -260,9 +257,9 @@ impl ImageDecodePlan<'_> {
         )
     }
 
-    /// Decode `count` tiles — the `i`th the table row and tile row `rows(i)` give — and
-    /// hand each tile row and its narrowed samples to `scatter`, in order: in waves whose
-    /// tiles share one buffer, a slot each, bounded by
+    /// Decode `count` tiles, the `i`th at the table row and tile row `rows(i)` gives, and hand
+    /// each tile row and its narrowed samples to `scatter` in order. Waves share one buffer, a
+    /// slot per tile, bounded by
     /// [`decode_wave_tile_count`](crate::compression::decode::decode_wave_tile_count).
     fn decode_waves<D: DecodeSample>(
         &self,

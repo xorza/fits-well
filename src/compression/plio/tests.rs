@@ -6,8 +6,7 @@ use std::assert_matches;
 
 use crate::fits_error::{CompressedDataDefect, CompressionFeature, FitsError, PlioDefect};
 
-/// The two header words hold 15 bits each, low first: 2³⁰ − 1 is the longest
-/// list they can state.
+/// The two header words hold 15 bits each, low first: 2³⁰ − 1 is the longest list.
 #[test]
 fn list_length_splits_into_two_fifteen_bit_words() {
     assert_eq!(plio::length_words(0).unwrap(), [0, 0]);
@@ -205,9 +204,9 @@ fn reference_encode(offset: i64, values: &[i64]) -> Vec<u8> {
     out
 }
 
-/// The encoder writes the reference's list word for word, for random masks of runs of
-/// every length: short ones, runs about a 16-value chunk long, runs past the 4095 one
-/// word holds, and steps past 4095 that take the two-word set.
+/// The encoder writes the reference's list word for word, for random masks of runs of every
+/// length: short, about a 16-value chunk, past the 4095 one word holds, and steps past 4095
+/// that take the two-word set.
 #[test]
 fn encode_matches_the_reference_encode() {
     let mut rng = SplitMix::new(0x0091_10e5);

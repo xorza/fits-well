@@ -9,8 +9,7 @@ use crate::fits_error::{CompressedDataDefect, FitsError, SizeUnit};
 
 #[test]
 fn gunzip_refuses_a_stream_larger_than_its_tile() {
-    // A decompression bomb: a tiny gzip stream inflating far past the tile's known
-    // byte size must be rejected, not allocated unbounded.
+    // A decompression bomb: a tiny stream inflating far past the tile's size is rejected.
     let big = vec![0u8; 100_000];
     let mut scratch = gzip::GzipScratch::default();
     let bomb = gzip::Codec {
@@ -157,10 +156,9 @@ fn gunzip_checks_the_trailer_and_refuses_a_cut_member() {
     assert_eq!(out, raw, "the state resets after each failure");
 }
 
-/// The kept deflate state gives the member flate2's `GzEncoder` writes, byte for byte:
-/// at each level, for an empty input, a compressible one, and one of random bytes
-/// whose deflate runs past the reserved bound; the scratch serves every case in
-/// turn, a level change among them.
+/// The kept deflate state gives the member flate2's `GzEncoder` writes, byte for byte, at each
+/// level for empty, compressible and random input (whose deflate runs past the reserved
+/// bound); one scratch serves every case in turn.
 #[test]
 fn encode_matches_gz_encoder_with_one_scratch() {
     let mut state = 0x9e37_79b9_u32;

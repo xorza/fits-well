@@ -6,22 +6,19 @@ use crate::fits_error::Result;
 use crate::fits_error::SizeUnit;
 use flate2::{Compress, Compression, Crc, Decompress, FlushCompress, FlushDecompress, Status};
 
-/// Default deflate level of [`crate::compress::Gzip`]: 1 favors write speed, as gzip was the
+/// Default deflate level of [`crate::compress::Gzip`]: 1 favors write speed; gzip was the
 /// slowest compress path at a higher default.
 pub(super) const DEFAULT_GZIP_LEVEL: u32 = 1;
 
-/// A gzip stream's parameters: the deflate `level` (0–9), which changes only the
-/// speed↔ratio tradeoff, and the `shuffle` width of `GZIP_2`'s significance planes, 1
-/// for `GZIP_1`.
+/// A gzip stream's parameters: the deflate `level` (0–9), which trades speed for ratio only,
+/// and the `shuffle` width of `GZIP_2`'s significance planes, 1 for `GZIP_1`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Codec {
     pub(super) level: u32,
     pub(super) shuffle: usize,
 }
 
-/// The buffers a gzip encode and decode reuse: the decoded bytes, the shuffled ones, the
-/// stream, and the deflate and inflate states, each made by the first encode or decode
-/// and reset by each after it.
+/// The buffers a gzip encode and decode reuse, each made by the first use and reset after.
 #[derive(Debug, Default)]
 pub(super) struct GzipScratch {
     bytes: Vec<u8>,
@@ -38,13 +35,12 @@ struct Deflate {
     state: Compress,
 }
 
-/// A bound on the heap bytes of the inflate state a [`Decompress`] boxes: miniz_oxide's
-/// `InflateState`, whose type flate2 does not name — 43 296 bytes at flate2 1.1.10 with
-/// miniz_oxide 0.9.1. The read-bytes test fails when it grows past.
+/// A bound on the heap bytes of the inflate state a [`Decompress`] boxes (miniz_oxide's
+/// unnamed `InflateState`): 43 296 bytes at flate2 1.1.10 with miniz_oxide 0.9.1. The
+/// read-bytes test fails when it grows past.
 pub(crate) const INFLATE_STATE_BYTES: usize = 64 << 10;
 
-/// The elements of the buffers of a [`GzipScratch`] that decoding one tile fills: the
-/// inflated bytes, the shuffled ones `GZIP_2` inflates first, and the inflate state.
+/// The element counts of a [`GzipScratch`]'s buffers that decoding one tile fills.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct GzipCapacities {
     bytes: usize,
@@ -69,15 +65,14 @@ impl GzipCapacities {
         }
     }
 
-    /// The heap bytes the buffers take.
     pub(super) const fn heap_bytes(&self) -> usize {
         self.bytes + self.reordered + if self.inflate { INFLATE_STATE_BYTES } else { 0 }
     }
 }
 
 impl GzipScratch {
-    /// Grow the buffers to `capacities`, no room past them. The inflate state the figure
-    /// counts is made by the first decode, as a set may meet no gzip tile.
+    /// Grows the buffers to exactly `capacities`. The inflate state the figure counts is made
+    /// by the first decode, as a set may meet no gzip tile.
     pub(super) fn reserve(&mut self, capacities: &GzipCapacities) -> Result<()> {
         allocation::try_grow_to(&mut self.bytes, capacities.bytes)?;
         allocation::try_grow_to(&mut self.reordered, capacities.reordered)
@@ -85,7 +80,6 @@ impl GzipScratch {
 }
 
 impl Codec {
-    /// What [`Self::decode`] of a tile of `expected` bytes fills.
     pub(super) const fn decode_capacities(self, expected: usize) -> GzipCapacities {
         let (bytes, reordered) = if self.shuffle <= 1 {
             (room(expected), 0)
@@ -99,8 +93,8 @@ impl Codec {
         }
     }
 
-    /// Inflate a tile's stream to its `expected` bytes, un-shuffled for `GZIP_2`, and lend
-    /// them from `scratch`: the inverse of [`Self::encode`].
+    /// Inflates a tile's stream to its `expected` bytes, un-shuffled for `GZIP_2`, lent from
+    /// `scratch`.
     pub(super) fn decode<'s>(
         self,
         bytes: &[u8],
@@ -119,8 +113,7 @@ impl Codec {
         Ok(&scratch.bytes)
     }
 
-    /// Gzip the big-endian samples `raw`, shuffled first for `GZIP_2`, and lend the stream
-    /// from `scratch`.
+    /// Gzips the big-endian samples `raw`, shuffled first for `GZIP_2`, lending the stream.
     pub(super) fn encode<'s>(self, raw: &[u8], scratch: &'s mut GzipScratch) -> &'s [u8] {
         let raw = if self.shuffle <= 1 {
             raw
@@ -169,19 +162,16 @@ impl Codec {
     }
 }
 
-/// The bytes of a gzip member past its deflate data: the 10-byte header and the 8-byte
-/// trailer of CRC-32 and size.
+/// The 10-byte header and 8-byte trailer (CRC-32 and size) of a gzip member.
 const MEMBER_OVERHEAD: usize = 10 + 8;
 
-/// zlib's `deflateBound` of `len` bytes, the deflate data its worst case takes past the
-/// stored blocks it falls back to; a stream past it only grows the buffer again.
+/// zlib's `deflateBound` of `len` bytes; a stream past it only regrows the buffer.
 const fn deflate_bound(len: usize) -> usize {
     len + (len >> 12) + (len >> 14) + (len >> 25) + 13
 }
 
-/// The fixed gzip member header (RFC 1952) flate2's `GzEncoder` writes, so a stream is
-/// byte for byte the one it gave: no flags, no time, the `XFL` of the slowest or fastest
-/// level, and the unknown system 255.
+/// The gzip member header (RFC 1952) as flate2's `GzEncoder` writes it: no flags, no time,
+/// the `XFL` of the slowest or fastest level, and unknown system 255.
 const fn member_header(level: u32) -> [u8; 10] {
     let xfl = match level {
         9.. => 2,
@@ -191,8 +181,8 @@ const fn member_header(level: u32) -> [u8; 10] {
     [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, xfl, 255]
 }
 
-/// Shuffle `raw` into `width`-byte significance planes (all byte-0s, then all
-/// byte-1s, …) — the `GZIP_2` pre-pass. `width ≤ 1` is a no-op.
+/// Shuffles `raw` into `width`-byte significance planes (all byte-0s, then byte-1s, …), the
+/// `GZIP_2` pre-pass. `width ≤ 1` is a copy.
 fn shuffle_bytes_into(raw: &[u8], width: usize, out: &mut Vec<u8>) {
     out.clear();
     out.resize(raw.len(), 0);
@@ -208,7 +198,7 @@ fn shuffle_bytes_into(raw: &[u8], width: usize, out: &mut Vec<u8>) {
     }
 }
 
-/// Inverse of [`shuffle_bytes_into`]: gather significance planes back into elements.
+/// Inverse of [`shuffle_bytes_into`].
 fn unshuffle_bytes_into(shuffled: &[u8], width: usize, out: &mut Vec<u8>) {
     out.clear();
     out.resize(shuffled.len(), 0);
@@ -220,9 +210,8 @@ fn unshuffle_bytes_into(shuffled: &[u8], width: usize, out: &mut Vec<u8>) {
     }
 }
 
-/// The elements of `W` bytes whose byte `p` is plane `p` of `planes`, into `out`: an
-/// element at a time from the `W` planes, which the compiler keeps in registers and
-/// vectorizes, where a plane at a time strides through `out`.
+/// Gathers `W`-byte elements from `W` planes into `out`, an element at a time, which
+/// vectorizes where a plane at a time strides through `out`.
 fn interleave<const W: usize>(planes: &[u8], out: &mut [u8]) {
     let n = planes.len() / W;
     let planes: [&[u8]; W] = std::array::from_fn(|p| &planes[p * n..(p + 1) * n]);
@@ -233,10 +222,9 @@ fn interleave<const W: usize>(planes: &[u8], out: &mut [u8]) {
     }
 }
 
-/// Inflate the gzip member `stream` (RFC 1952) through `inflate` to its exact declared
-/// size, into `out`, which holds a byte past the size: inflating into it shows an
-/// expansion bomb without allocating for it. The member's header is read and its
-/// trailer checked here, so the deflate state, made once, inflates every tile.
+/// Inflates the gzip member `stream` (RFC 1952) through `inflate` into `out` to its exact
+/// declared size. `out` holds a byte past the size, which shows an expansion bomb without
+/// allocating for it.
 fn gunzip_into(
     stream: &[u8],
     expected: usize,
@@ -274,18 +262,17 @@ fn gunzip_into(
     Ok(())
 }
 
-/// The bytes [`gunzip_into`] reserves to inflate `expected` bytes: one past them.
+/// The bytes [`gunzip_into`] reserves for `expected`: one past.
 const fn room(expected: usize) -> usize {
     expected.saturating_add(1)
 }
 
-/// The input `inflate` consumed of the member's body.
 fn consumed(inflate: &Decompress) -> usize {
     usize::try_from(inflate.total_in()).expect("the input is a slice in memory")
 }
 
-/// The deflate data of the gzip member `stream` and what follows it: past the fixed
-/// header and the optional extra field, name, comment and header CRC its flags announce.
+/// The deflate data of the gzip member `stream` and what follows it, past the fixed header
+/// and the optional fields its flags announce.
 fn member_body(stream: &[u8]) -> Result<&[u8]> {
     const FHCRC: u8 = 0x02;
     const FEXTRA: u8 = 0x04;

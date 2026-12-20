@@ -30,7 +30,6 @@ impl<'a> BitView<'a> {
         }
     }
 
-    /// The number of bits.
     pub const fn len(&self) -> usize {
         self.len
     }
@@ -82,7 +81,6 @@ impl<'a> BitView<'a> {
         }
     }
 
-    /// Every bit, in order.
     pub const fn iter(&self) -> Bits<'a> {
         Bits {
             view: *self,

@@ -1,16 +1,13 @@
-//! The failure of the lowest index among the items of a parallel run, as rayon's
-//! `find_map_first` keeps its leftmost match: rayon's own `try_for_each` and `collect` into a
-//! `Result` return whichever failure a worker meets first in time.
+//! The failure of the lowest index among a parallel run's items, via rayon's `find_map_first`.
+//! Rayon's own `try_for_each` and `collect` into a `Result` return the first failure in time.
 
 use crate::fits_error::{FitsError, Result};
 use rayon::iter::{IndexedParallelIterator, IntoParallelIterator, ParallelIterator};
 use std::ops::Range;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// Run `f` on each item of `items` with its index and a scratch from `init`, as rayon's
-/// `enumerate().try_for_each_init(…)` does, and return the failure of the lowest index.
-/// `find_map_first` skips the work to the right of a failure it found, as no failure there
-/// could be the first.
+/// Runs `f` on each item with its index and a scratch from `init`, as rayon's
+/// `enumerate().try_for_each_init(…)` does, and returns the failure of the lowest index.
 pub(super) fn try_for_each_init<I, S, F>(
     items: I,
     init: impl Fn() -> S + Sync + Send,
@@ -27,17 +24,15 @@ where
     failure.map_or(Ok(()), Err)
 }
 
-/// What an item of [`try_map_init`] leaves: `None` where it skipped. The error is boxed, as a
-/// `FitsError` is 64 B and every item holds the slot: a slot of a 24 B value stays 24 B.
+/// An item of [`try_map_init`]: `None` where skipped. The error is boxed, as a `FitsError` is
+/// 64 B and every item holds the slot.
 type Slot<T> = Option<std::result::Result<T, Box<FitsError>>>;
 
-/// `f` of each index of `indices` with a scratch from `init`, in order, as rayon's
-/// `map_init(…).collect()` into a `Result` gives them, and the failure of the lowest
-/// index.
+/// `f` of each index with a scratch from `init`, in order, as rayon's `map_init(…).collect()`
+/// into a `Result` gives them, but failing with the lowest index's failure.
 ///
-/// An index past the lowest failure seen so far skips, as its failure could not be the first:
-/// the hint only falls, so every skipped index comes after the failure the ordered collect
-/// stops at.
+/// An index past the lowest failure seen so far skips: the hint only falls, so every skipped
+/// index comes after the failure the ordered collect stops at.
 pub(super) fn try_map_init<S, T: Send>(
     indices: Range<usize>,
     init: impl Fn() -> S + Sync + Send,
@@ -73,9 +68,8 @@ mod tests {
     use rayon::iter::IntoParallelRefMutIterator;
     use std::assert_matches;
 
-    /// Items 3, 40 and 700 fail, and item 3 works first, so a worker meets 700 or 40
-    /// before it: each run still reports item 3's failure, and a run with no failure
-    /// keeps every result in order.
+    /// Items 3, 40 and 700 fail and item 3 works first, so a worker meets 700 or 40 before
+    /// it; each run still reports item 3's failure.
     #[test]
     fn lowest_failing_index_wins_and_results_keep_their_order() {
         let fail = |index: usize| -> Result<usize, FitsError> {
@@ -114,7 +108,7 @@ mod tests {
         assert_eq!(doubled, (0..10).map(|index| index * 2).collect::<Vec<_>>());
     }
 
-    /// With the error boxed, a slot costs what its value alone does: 24 B for a tile's bytes.
+    /// A boxed error keeps a slot at its value's 24 B.
     #[test]
     fn a_slot_is_as_small_as_its_value() {
         assert_eq!(size_of::<FitsError>(), 64);

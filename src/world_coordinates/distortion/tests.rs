@@ -21,9 +21,8 @@ use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::projection::Projection;
 use std::assert_matches;
 
-/// `header` with its distortion removed: plain TAN, no SIP keyword and no `PV`. Its round
-/// trip error is the projection's own, which the tests compare a distortion's inverse
-/// against.
+/// `header` with its distortion removed: plain TAN, no SIP keyword and no `PV`. Its round trip
+/// error is the projection's own, which a distortion's inverse is compared against.
 fn without_distortion(header: &Header) -> Wcs {
     let mut header = header.clone();
     header.remove_where(|name| {
@@ -37,7 +36,6 @@ fn without_distortion(header: &Header) -> Wcs {
     Wcs::from_header(&header, None).unwrap()
 }
 
-/// How far `pixel` lands from itself through world coordinates and back.
 fn round_trip_error(wcs: &Wcs, pixel: &[f64]) -> f64 {
     tolerance::max_abs_diff(
         &to_pixel(wcs, &to_world(wcs, pixel).unwrap()).unwrap(),
@@ -45,8 +43,8 @@ fn round_trip_error(wcs: &Wcs, pixel: &[f64]) -> f64 {
     )
 }
 
-/// A 12-character `CTYPEia` carries a distortion code after any projection; `TPV` is
-/// TAN with the TPV polynomial; an unknown code is no projection this crate evaluates.
+/// A 12-character `CTYPEia` carries a distortion code after any projection; `TPV` is TAN with
+/// the TPV polynomial; an unknown code is no supported projection.
 #[test]
 fn ctype_distortion_codes() {
     let projection = |ctype: &str| Ctype::parse(ctype).projection();
@@ -119,10 +117,10 @@ fn sip_is_a_prior_distortion_worked_by_hand() {
     );
 }
 
-/// astropy's IRAC header: its `test_sip` gives pixel (200, 200) at origin 0 the focal
-/// offsets (72, 72) within a relative 1e-3, which is `72 + (A_0_2 + A_1_1 + A_2_0)·72²`.
-/// SIP adds no more than 1e-10 pixel to the round trip of each corner of the 256² image,
-/// whether the inverse starts from `AP`/`BP` or not, and applies with no `-SIP` code too.
+/// astropy's IRAC header: its `test_sip` gives pixel (200, 200) at origin 0 the focal offsets
+/// (72, 72) within a relative 1e-3, which is `72 + (A_0_2 + A_1_1 + A_2_0)·72²`. SIP adds no
+/// more than 1e-10 pixel to each corner's round trip of the 256² image, whether the inverse
+/// starts from `AP`/`BP` or not, and applies with no `-SIP` code too.
 #[test]
 fn sip_on_astropys_irac_header() {
     let header = Fixture::WcsIracSip.header();
@@ -178,12 +176,11 @@ fn sip_on_astropys_irac_header() {
     );
 }
 
-/// SIP keywords carry no alternate letter, so an alternate description takes no SIP: a
-/// plain `TAN` alternate beside the primary's SIP evaluates without it, and a `TAN-SIP`
-/// alternate, which names a distortion it has no keywords for, is refused rather than
-/// evaluated as plain `TAN`. TPV's `PVi_ma` carry the letter, so each description takes
-/// its own: `PV1_4 = 0.5` and `PV1_4A = 0.25` give `ξ = 0.3 + c·0.09` at `(0.3, 0.4)`,
-/// 0.345 and 0.3225.
+/// SIP keywords carry no alternate letter, so an alternate description takes no SIP: a plain
+/// `TAN` alternate beside the primary's SIP evaluates without it, and a `TAN-SIP` alternate,
+/// which has no keywords for its distortion, is refused. TPV's `PVi_ma` carry the letter, so
+/// each description takes its own: `PV1_4 = 0.5` and `PV1_4A = 0.25` give
+/// `ξ = 0.3 + c·0.09` at `(0.3, 0.4)`, 0.345 and 0.3225.
 #[test]
 fn each_description_takes_only_its_own_distortion_keywords() {
     let description = WcsHeader::celestial("TAN-SIP", [10.0, 20.0], [30.0, 40.0], [1e-3, 1e-3]);
@@ -222,9 +219,9 @@ fn each_description_takes_only_its_own_distortion_keywords() {
     }
 }
 
-/// Pixel offsets of 1e5 have a spacing of 1.5e-11, which an absolute 1e-13 can never
-/// meet; the relative stop rule lets the inverse converge, and SIP adds no more than
-/// 1e-9 pixel to the whole round trip.
+/// Pixel offsets of 1e5 have a spacing of 1.5e-11, which an absolute 1e-13 can never meet; the
+/// relative stop rule lets the inverse converge, and SIP adds no more than 1e-9 pixel to the
+/// round trip.
 #[test]
 fn sip_inverse_converges_far_from_crpix() {
     let mut header =
@@ -258,13 +255,12 @@ fn sip_inverse_converges_far_from_crpix() {
     assert!(round_trip_error(&wcs, &pixel) <= bound);
 }
 
-/// astropy's PTF header in its two forms, SIP and TPV, give one world coordinate at
-/// `CRPIX` to 6 decimals, as astropy's `test_sip_tpv_agreement` asserts there. Over 25
-/// pixels across the 2048 × 4096 image the forms differ by 3.6e-15° measured, one unit
-/// in the last place of the declination: the headers are an exact conversion of each
-/// other, so the two implementations check each other to rounding, bounded here at
-/// 1e-13°, two units in the last place of the right ascension near 275°. Both headers
-/// declare the deprecated `RADECSYS`.
+/// astropy's PTF header in its SIP and TPV forms gives one world coordinate at `CRPIX` to 6
+/// decimals, as astropy's `test_sip_tpv_agreement` asserts. Over 25 pixels across the
+/// 2048 × 4096 image the forms differ by 3.6e-15° measured, one unit in the last place of the
+/// declination: the headers are an exact conversion of each other, so the two implementations
+/// check each other to rounding, bounded here at 1e-13°, two units in the last place of the
+/// right ascension near 275°. Both declare the deprecated `RADECSYS`.
 #[test]
 fn sip_and_tpv_forms_of_one_header_agree() {
     let sip = Wcs::from_header(&Fixture::WcsSipOnly.header(), None).unwrap();
@@ -382,9 +378,9 @@ fn each_inverse_refuses_a_point_past_a_fold() {
     }
 }
 
-/// A defective distortion keyword fails the description by name: SIP with neither
-/// order, one order alone, an order past 9, or a coefficient that is no number; TPV with
-/// a coefficient that is no number.
+/// A defective distortion keyword fails the description by name: SIP with neither order, one
+/// order alone, an order past 9, or a non-numeric coefficient; TPV with a non-numeric
+/// coefficient.
 #[test]
 fn defective_distortion_keyword_is_refused_by_name() {
     let sip = || {

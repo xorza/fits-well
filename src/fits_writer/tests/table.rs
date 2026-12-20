@@ -50,7 +50,6 @@ fn table_writers_enforce_the_exact_tfields_limit_before_output() {
 
 #[test]
 fn writes_and_reads_back_variable_length_arrays() {
-    // A fixed column plus a `P` VLA column with rows of differing length.
     let vla_rows = vec![
         ColumnData::I32(vec![10, 20]),
         ColumnData::I32(vec![]), // empty cell
@@ -89,7 +88,6 @@ fn writes_tdim_p_q_vla_and_bit_columns() {
     let columns = vec![
         // 2×2 multidimensional column (TDIM '(2,2)'), 4 elements/row.
         WriteColumn::fixed("MAT", ColumnData::I32((1..=8).collect()), 4).with_tdim(vec![2, 2]),
-        // 64-bit Q VLA column.
         WriteColumn::vla(
             "QV",
             Ragged::from_rows(vec![
@@ -133,10 +131,9 @@ fn writes_tdim_p_q_vla_and_bit_columns() {
     let t = r.read_table(1).unwrap();
     let metadata = t.schema();
 
-    // The data unit, encoded a bounded chunk at a time at any chunk size, is the one the
-    // file holds. A row is 16 + 16 + 8 + 8 + 2 = 50 bytes and the largest array 8, so a
-    // band of rows holds at most the chunk or one row, and the heap the chunk and one
-    // array past it.
+    // The data unit, encoded in chunks of any size, is the one the file holds. A row is
+    // 16 + 16 + 8 + 8 + 2 = 50 bytes and the largest array 8, so a band of rows holds at most
+    // the chunk or one row, and the heap the chunk and one array past it.
     let start = usize::try_from(r.hdus[1].data_offset).unwrap();
     let unit = &file.bytes()[start..start + usize::try_from(r.hdus[1].data_bytes).unwrap()];
     let LaidOut { layout, .. } = table.laid_out().unwrap();
@@ -275,7 +272,6 @@ fn writes_p_q_variable_length_bit_arrays_with_exact_counts_and_padding() {
     );
 }
 
-/// What a single column reads back as: its values, or its arrays.
 #[derive(Debug)]
 enum ReadBack {
     Values(ColumnData),
@@ -365,8 +361,8 @@ fn binary_metadata_is_validated_for_every_fixed_and_vla_stored_type() {
     }
 }
 
-/// A null takes exactly the values its stored integer type holds: a column's `TNULLn`,
-/// fixed or variable-length, and an image's `BLANK`. A float image has no `BLANK`.
+/// A null takes exactly the values its stored integer type holds: a column's `TNULLn` and an
+/// image's `BLANK`. A float image has no `BLANK`.
 #[test]
 fn nulls_are_range_checked_for_every_stored_type() {
     for bitpix in BITPIXES {
@@ -436,7 +432,6 @@ fn writes_and_reads_back_a_binary_table() {
     let file = memory::written(|w| w.write_table(&memory::binary_table(3, &columns), None));
     let mut r = file.stream();
 
-    // A dataless primary is auto-written before the table extension.
     assert_eq!(r.hdus().len(), 2);
     assert_eq!(r.hdus[0].kind, HduKind::Primary);
     assert_eq!(r.hdus[0].header.naxis().unwrap(), 0);
@@ -557,9 +552,8 @@ fn table_builders_infer_rows_and_refuse_cross_column_mismatches() {
     );
     binary.push(inferred_vla).unwrap();
 
-    // 7 I16 values in rows of 3 leave a row of 1; 3 bytes in 12-bit (2-byte) rows
-    // leave a row of 1 byte; values in 0-element rows fit no row count; an empty
-    // 0-element column fits any.
+    // 7 I16 values in rows of 3 leave a row of 1; 3 bytes in 12-bit (2-byte) rows leave 1 byte;
+    // values in 0-element rows fit no row count; an empty 0-element column fits any.
     for (name, column, count, row_width) in [
         (
             "F",

@@ -7,13 +7,11 @@ use crate::world_coordinates::angle;
 use crate::world_coordinates::angle::R2D;
 use crate::world_coordinates::celestial_coordinate::CelestialCoordinate;
 
-/// The rotation from native to celestial coordinates: the celestial coordinates
-/// `(α_p, δ_p)` of the native pole and the native longitude `φ_p` of the celestial pole
-/// (LONPOLE), all degrees.
+/// The rotation from native to celestial coordinates, all degrees: the celestial coordinates
+/// `(α_p, δ_p)` of the native pole and the native longitude `φ_p` of the celestial pole.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CelestialPole {
-    /// Celestial longitude of the native pole, `α_p` (right ascension in an
-    /// equatorial frame).
+    /// Celestial longitude of the native pole, `α_p`.
     pub ra: f64,
     /// Celestial latitude of the native pole, `δ_p`.
     pub dec: f64,
@@ -21,8 +19,8 @@ pub struct CelestialPole {
     pub lonpole: f64,
 }
 
-/// The fiducial point of a projection: its native coordinates `(φ₀, θ₀)` and the
-/// celestial ones `(α₀, δ₀)` it maps to, all degrees.
+/// The fiducial point of a projection: native `(φ₀, θ₀)` and the celestial `(α₀, δ₀)` it maps
+/// to, all degrees.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Fiducial {
     pub(super) phi: f64,
@@ -31,15 +29,14 @@ pub(super) struct Fiducial {
 }
 
 impl CelestialPole {
-    /// Compute the pole `(α_p, δ_p, φ_p)` from the fiducial point
-    /// `(φ₀, θ₀) → (α₀, δ₀)`, `φ_p` (LONPOLE), and `θ_p` (LATPOLE), as wcslib's `celset`
-    /// does (CG 2002 §2.4). Zenithal (`θ₀ = 90°`) reduces to `(α₀, δ₀, φ_p)`.
+    /// Compute the pole from the fiducial point, `φ_p` (LONPOLE) and `θ_p` (LATPOLE), as
+    /// wcslib's `celset` does (CG 2002 §2.4). Zenithal (`θ₀ = 90°`) reduces to `(α₀, δ₀, φ_p)`.
     ///
-    /// Away from the native pole, `sin δ₀ = sin θ₀ sin δ_p + cos θ₀ cos(φ_p − φ₀) cos δ_p`
-    /// has the solutions `δ_p = u ± v`, `u = atan2(sin θ₀, cos θ₀ cos(φ_p − φ₀))`,
-    /// `v = acos(sin δ₀ / z)`, `z = √(sin²θ₀ + cos²θ₀ cos²(φ_p − φ₀))`. Each is wrapped to
-    /// `[−180°, 180°]`; LATPOLE picks the nearer of those within ±90°, and with none
-    /// there is no pole. When `z = 0` LATPOLE alone fixes `δ_p`.
+    /// Elsewhere `sin δ₀ = sin θ₀ sin δ_p + cos θ₀ cos(φ_p − φ₀) cos δ_p` has the solutions
+    /// `δ_p = u ± v`, `u = atan2(sin θ₀, cos θ₀ cos(φ_p − φ₀))`, `v = acos(sin δ₀ / z)`,
+    /// `z = √(sin²θ₀ + cos²θ₀ cos²(φ_p − φ₀))`, each wrapped to `[−180°, 180°]`. LATPOLE picks
+    /// the nearer of those within ±90°; with none there is no pole. When `z = 0` LATPOLE alone
+    /// fixes `δ_p`.
     pub(super) fn from_fiducial(fiducial: Fiducial, phip: f64, latpole: f64) -> Result<Self> {
         /// wcslib's `celset` tolerance on the pole latitude and on `|sin δ₀ / z|`.
         const TOLERANCE: f64 = 1e-10;
@@ -120,13 +117,10 @@ impl CelestialPole {
         let z = angle::cosd(dp) * cos_d0;
         let ap = if z.abs() < TOLERANCE {
             if cos_d0.abs() < TOLERANCE {
-                // The celestial pole is the fiducial point.
                 a0
             } else if dp > 0.0 {
-                // The celestial north pole is the native pole.
                 a0 + phip - phi0 - 180.0
             } else {
-                // The celestial south pole is the native pole.
                 a0 - phip + phi0
             }
         } else {
@@ -149,7 +143,6 @@ mod tests {
     use crate::world_coordinates::celestial_pole::{CelestialPole, Fiducial};
     use std::assert_matches;
 
-    /// The fiducial point `(φ₀, θ₀) = (0, theta)` at `(α₀, δ₀) = (45°, dec)`.
     fn fiducial(theta: f64, dec: f64) -> Fiducial {
         Fiducial {
             phi: 0.0,
@@ -159,9 +152,9 @@ mod tests {
     }
 
     /// A zenithal fiducial point is the native pole. A cylindrical one at (φ₀, θ₀) = (0, 0)
-    /// with `φ_p = φ₀` puts the native pole 90° along the meridian from (α₀, δ₀) =
-    /// (45°, 30°): δ_p = 0 ± (90° − 30°), LATPOLE 90° picks 60° and α_p = 45° − 180°, and
-    /// LATPOLE −90° picks −60° and α_p = 45°.
+    /// with `φ_p = φ₀` puts the native pole 90° along the meridian from (α₀, δ₀) = (45°, 30°):
+    /// δ_p = 0 ± (90° − 30°), LATPOLE 90° picks 60° and α_p = 45° − 180°, LATPOLE −90° picks
+    /// −60° and α_p = 45°.
     #[test]
     fn pole_follows_the_fiducial_point_and_latpole() {
         let pole = |theta0, phip, latpole| {

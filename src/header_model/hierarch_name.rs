@@ -7,10 +7,9 @@ use std::str::FromStr;
 use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 
-/// The name of a `HIERARCH name = value` record: one or more tokens of printable ASCII
-/// other than `=`, kept joined by one blank, as the blanks between tokens carry no
-/// meaning. Two names are equal without regard to ASCII case, as cfitsio and astropy
-/// compare them; a name keeps the case it was read with.
+/// The name of a `HIERARCH name = value` record: one or more tokens of printable ASCII other
+/// than `=`, kept joined by one blank. Names are equal without regard to ASCII case, as cfitsio
+/// and astropy compare them; a name keeps the case it was read with.
 #[derive(Debug, Clone)]
 pub struct HierarchName(Box<str>);
 

@@ -100,11 +100,10 @@ impl Content {
     }
 }
 
-/// The refusal a lossless write of `content` of `bitpix` in `tiles`, empty for the default,
-/// meets with
-/// `compression`, if any: a float takes the gzip codecs alone, as cfitsio's
-/// `imcomp_init_table` takes it; PLIO a value in `0..2²⁴`; HCOMPRESS a tile with exactly
-/// two extents above 1, and values whose 64-bit transform does not overflow.
+/// The refusal, if any, that a lossless write of `content` of `bitpix` in `tiles` (empty for
+/// the default) meets with `compression`: a float takes only the gzip codecs, as cfitsio's
+/// `imcomp_init_table` does; PLIO a value in `0..2²⁴`; HCOMPRESS a tile with exactly two
+/// extents above 1 and values whose 64-bit transform does not overflow.
 fn lossless_refusal(
     compression: Compression,
     bitpix: Bitpix,
@@ -195,9 +194,9 @@ fn every_codec_round_trips_every_type_and_tiling_or_names_its_limit() {
     }
 }
 
-/// A `NAXIS = 0` image has no data array: each codec that takes the type writes an empty `NAXIS2 = 0` table,
-/// not a phantom tile, through the integer and the float paths. An empty first axis holds
-/// no pixels either.
+/// A `NAXIS = 0` image has no data array: each codec that takes the type writes an empty
+/// `NAXIS2 = 0` table, not a phantom tile, on the integer and float paths. An empty first
+/// axis holds no pixels either.
 #[test]
 fn every_codec_round_trips_an_empty_image() {
     for compression in CODECS {
@@ -252,9 +251,8 @@ fn plio_names_the_first_bad_sample_in_image_order() {
     }
 }
 
-/// A 24×16 float field: a smooth ramp plus genuine high-frequency noise (a
-/// splitmix64 hash, decorrelated neighbour-to-neighbour) so the 3rd-order MAD
-/// estimate is realistic (≈ 1) and the tile genuinely quantizes.
+/// A 24×16 float field: a smooth ramp plus high-frequency noise (a splitmix64 hash) so the
+/// 3rd-order MAD estimate is realistic (≈ 1) and the tile quantizes.
 fn float_field() -> Vec<f32> {
     let mix = |i: u64| SplitMix::new(i).next();
     (0..24 * 16)
@@ -346,9 +344,8 @@ fn integer_image_takes_none_and_refuses_a_level_or_an_empty_tile() {
     );
 }
 
-/// The writer sums and writes a compressed container's rows and then its cells in
-/// order, with no copy into one buffer, so the file it writes verifies, an integer and a
-/// quantized float container alike.
+/// The writer sums and writes a container's rows then its cells in order with no copy, so the
+/// file verifies, for an integer and a quantized float container alike.
 #[test]
 fn container_written_in_parts_verifies() {
     use crate::internals::cards::VALID;

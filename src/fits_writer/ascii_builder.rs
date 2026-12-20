@@ -22,8 +22,8 @@ pub struct AsciiWriteColumn {
     name: String,
     unit: Option<String>,
     cells: AsciiCells,
-    /// Emit `TSCALn`/`TZEROn` (§7.2.2): the cells hold the stored field values and a
-    /// reader recovers `TZEROn + TSCALn × field` physically.
+    /// Emit `TSCALn`/`TZEROn` (§7.2.2): the cells hold stored field values, and a reader recovers
+    /// `TZEROn + TSCALn × field`.
     scaling: Option<ColumnScaling>,
     /// Emit `TNULLn`, the field text used to write `None` cells (§7.2.4).
     tnull: Option<String>,
@@ -87,12 +87,10 @@ impl AsciiCells {
 }
 
 impl AsciiWriteColumn {
-    /// An `Aw` column of `width` characters.
     pub fn text(name: impl Into<String>, values: AsciiText, width: usize) -> Self {
         Self::of(name.into(), AsciiCells::Text { values, width })
     }
 
-    /// An `Iw` column of `width` characters.
     pub fn integer(
         name: impl Into<String>,
         values: impl IntoIterator<Item = Option<i64>>,
@@ -107,7 +105,6 @@ impl AsciiWriteColumn {
         )
     }
 
-    /// A float column written with `format`.
     pub fn float(
         name: impl Into<String>,
         values: impl IntoIterator<Item = Option<f64>>,
@@ -185,9 +182,9 @@ impl AsciiWriteColumn {
         Ok(())
     }
 
-    /// Render row `row` into `number` when it is a defined number, and give its field
-    /// after checking it: width, restricted ASCII, and that a defined value does not
-    /// collide with the column's null marker.
+    /// Render row `row` into `number` when it is a defined number, and give its field after
+    /// checking width, restricted ASCII, and that a defined value does not collide with the
+    /// column's null marker.
     fn field<'a>(&'a self, row: usize, number: &'a mut String) -> Result<AsciiField<'a>> {
         number.clear();
         let field = match &self.cells {
@@ -229,8 +226,8 @@ impl AsciiWriteColumn {
                 minimum_width: field.text().len(),
             });
         }
-        // A number never carries surrounding spaces, so trimming applies the §7.2.4
-        // comparison to a text cell's own value.
+        // A number carries no surrounding spaces, so trimming applies the §7.2.4 comparison to a
+        // text cell's own value.
         if !matches!(field, AsciiField::Null(_))
             && self.tnull.as_deref().map(str::trim) == Some(field.text().trim())
         {
@@ -251,7 +248,6 @@ impl AsciiWriteColumn {
         )
     }
 
-    /// Append row `row`'s field, padded to the column's width, to `out`.
     fn append_field(&self, row: usize, number: &mut String, out: &mut Vec<u8>) -> Result<()> {
         let width = self.cells.width();
         let field = self.field(row, number)?;
@@ -271,14 +267,11 @@ impl AsciiWriteColumn {
     }
 }
 
-/// One rendered ASCII-table field.
 #[derive(Debug)]
 enum AsciiField<'a> {
-    /// A text cell's value, left-aligned.
     Text(&'a str),
-    /// An integer or float cell's value, right-aligned.
     Number(&'a str),
-    /// The column's validated `TNULLn` marker, left-aligned whatever the column's type.
+    /// The validated `TNULLn` marker, left-aligned whatever the column's type.
     Null(&'a str),
 }
 
@@ -290,20 +283,18 @@ impl AsciiField<'_> {
     }
 }
 
-/// Validated ASCII-table write value with the same inferred-row workflow as
-/// [`Builder`](crate::fits_writer::builder::Builder).
+/// Validated ASCII-table write value, inferring rows as
+/// [`Builder`](crate::fits_writer::builder::Builder) does.
 #[derive(Debug, Clone, Default)]
 pub struct AsciiBuilder {
     row_count: Option<usize>,
     columns: Vec<AsciiWriteColumn>,
 }
 
-/// The extent of the table an [`AsciiBuilder`] writes.
 #[derive(Debug)]
 struct AsciiLayout {
     row_count: usize,
     row_len: usize,
-    /// Each column's 1-based `TBCOLn`.
     tbcols: Vec<usize>,
 }
 
@@ -323,8 +314,7 @@ impl AsciiBuilder {
     }
 
     pub fn push(&mut self, column: AsciiWriteColumn) -> Result<&mut Self> {
-        // An ASCII column is always scalar (§7.2), so its value count *is* its row
-        // count and it always determines one.
+        // An ASCII column is always scalar (§7.2), so its value count is its row count.
         accept_row_count(&mut self.row_count, &column.name, Some(column.cells.len()))?;
         self.columns.push(column);
         Ok(self)
@@ -341,7 +331,6 @@ impl AsciiBuilder {
         Ok(table)
     }
 
-    /// The extent of the table this writes, checked before any byte is.
     fn layout(&self) -> Result<AsciiLayout> {
         let row_count = self.row_count.unwrap_or(0);
         validate_table_field_count(self.columns.len())?;
@@ -362,7 +351,6 @@ impl AsciiBuilder {
         })
     }
 
-    /// The `TABLE` extension header (§7.2) of the table laid out as `layout`.
     fn header(&self, layout: &AsciiLayout) -> Result<Header> {
         let mut header = Prologue {
             opening: Opening::Extension(Xtension::Table),
@@ -396,7 +384,6 @@ impl AsciiBuilder {
         Ok(header)
     }
 
-    /// The `TABLE` header, with the data unit written to `out`.
     pub(super) fn encode(&self, out: &mut Vec<u8>) -> Result<Header> {
         let layout = self.layout()?;
         let header = self.header(&layout)?;
@@ -414,8 +401,7 @@ impl AsciiBuilder {
         Ok(header)
     }
 
-    /// Append row `row`, each column's field padded to its width, to `out`, with `number`
-    /// the scratch a number renders into.
+    /// Append row `row`, each field padded to its column's width, to `out`; `number` is scratch.
     pub(crate) fn encode_row(
         &self,
         row: usize,

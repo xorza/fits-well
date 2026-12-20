@@ -3,11 +3,10 @@
 use std::fmt::{self, Write};
 use std::str;
 
-/// Up to 8 bytes of a record's name, held inline, so a name is `Copy` and makes no
-/// allocation: the storage [`Keyword`](crate::keyword::Keyword) and
-/// [`CommentaryName`](crate::header_model::commentary_name::CommentaryName) share, each
-/// under its own [`NameRule`]. Formatted into, it is the stack buffer an indexed keyword
-/// is spelled in.
+/// Up to 8 bytes of a record's name, held inline, so a name is `Copy` and allocation-free: the
+/// storage [`Keyword`](crate::keyword::Keyword) and
+/// [`CommentaryName`](crate::header_model::commentary_name::CommentaryName) share, each under
+/// its own [`NameRule`]. Formatted into, it is the stack buffer an indexed keyword is spelled in.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct InlineName {
     bytes: [u8; 8],
@@ -62,7 +61,6 @@ impl InlineName {
         len: 0,
     };
 
-    /// `name` when `rule` admits it.
     pub(crate) const fn checked(name: &str, rule: NameRule) -> Option<Self> {
         let name = name.as_bytes();
         if !rule.admits(name) {

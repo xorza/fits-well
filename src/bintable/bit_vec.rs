@@ -33,7 +33,6 @@ impl BitVec {
         }
     }
 
-    /// The number of bits.
     pub const fn len(&self) -> usize {
         self.len
     }
@@ -47,17 +46,14 @@ impl BitVec {
         BitView::new(&self.bytes, self.len)
     }
 
-    /// Bit `index`, `None` past the last.
     pub fn get(&self, index: usize) -> Option<bool> {
         self.view().get(index)
     }
 
-    /// Every bit, in order.
     pub fn iter(&self) -> Bits<'_> {
         self.view().iter()
     }
 
-    /// Append `bits`.
     pub fn extend_from_view(&mut self, bits: BitView<'_>) {
         let used = self.len % 8;
         self.len += bits.len();

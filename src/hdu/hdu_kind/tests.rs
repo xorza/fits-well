@@ -52,9 +52,9 @@ fn classifies_by_mandatory_keywords() {
     }
 }
 
-/// The data bytes of each kind, or the error its header gives. A random-groups array skips
-/// its zero first axis and adds `PCOUNT` parameters to each group; an extension takes
-/// `PCOUNT` and `GCOUNT` whatever its `GROUPS`; a primary ignores them.
+/// The data bytes of each kind, or the error its header gives. A random-groups array skips its
+/// zero first axis and adds `PCOUNT` parameters to each group; an extension takes `PCOUNT` and
+/// `GCOUNT` whatever its `GROUPS`; a primary ignores them.
 #[test]
 fn data_bytes_follow_each_kind_or_name_the_defect() {
     let missing = |name| FitsError::MissingKeyword {

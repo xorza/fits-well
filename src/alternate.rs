@@ -5,16 +5,14 @@ use std::str;
 
 use crate::fits_error::{FitsError, Result};
 
-/// Which coordinate description a read selects (§8.2): the primary one, or an
-/// alternate one named by a letter `A` to `Z`, the `a` that ends each keyword of that
-/// description: `CTYPE1A`.
+/// Which coordinate description a read selects (§8.2): the primary one, or an alternate named
+/// by a letter `A` to `Z`, the `a` that ends each keyword of it: `CTYPE1A`.
 ///
-/// Every method that selects a description takes `impl TryInto<Alternate>`: `None` or
-/// [`Alternate::PRIMARY`] for the primary description, and `'A'`, `Some('A')` or
-/// [`Alternate::new`] for an alternate one. A letter is checked when it is made, so it
-/// cannot spell another keyword: a digit after `CTYPE1` would name axis 11. A bare
-/// `None` infers its type because `Option<char>` is the one `Option` this converts
-/// from.
+/// Methods that select a description take `impl TryInto<Alternate>`: `None` or
+/// [`Alternate::PRIMARY`] for the primary, and `'A'`, `Some('A')` or [`Alternate::new`] for an
+/// alternate. A letter is checked when made, so it cannot spell another keyword (a digit after
+/// `CTYPE1` would name axis 11). A bare `None` infers its type because `Option<char>` is the
+/// one `Option` this converts from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Alternate(Option<u8>);
 
@@ -49,8 +47,8 @@ impl Alternate {
         }
     }
 
-    /// Whether this is an alternate description. Several Table 22 families spell their
-    /// root differently for the primary description, which has no suffix.
+    /// Whether this is an alternate description; several Table 22 families spell their root
+    /// differently for the primary.
     pub(crate) const fn is_alternate(self) -> bool {
         self.0.is_some()
     }

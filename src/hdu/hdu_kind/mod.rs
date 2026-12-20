@@ -1,8 +1,7 @@
 //! [`HduKind`]: an HDU's classification, and the data-unit size it gives.
 //!
-//! Boundaries are computable from the header alone using the primary-array,
-//! extension, or random-groups formula, rounded up to a block, so the reader never
-//! touches data to find the next HDU.
+//! Boundaries follow from the header alone, so the reader never touches data to find the next
+//! HDU.
 
 use crate::block::padded_len;
 use crate::fits_error::FitsError;
@@ -11,7 +10,6 @@ use crate::fits_error::Result;
 use crate::header_model::record_name::RecordName;
 use crate::header_model::{Header, keywords};
 
-/// An HDU's position-derived header form before its complete role is known.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum HduPosition {
     Primary,
@@ -19,7 +17,6 @@ pub(crate) enum HduPosition {
 }
 
 impl HduPosition {
-    /// The position of the HDU at `index` in file order: the first is the primary.
     pub(crate) const fn of_index(index: usize) -> Self {
         if index == 0 {
             Self::Primary
@@ -29,17 +26,16 @@ impl HduPosition {
     }
 }
 
-/// The structural kind of an HDU, inferred from its mandatory keywords.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum HduKind {
     /// Primary array (`SIMPLE = T`), possibly empty (`NAXIS = 0`).
     Primary,
-    /// `XTENSION = 'IMAGE'` — same data model as the primary array.
+    /// `XTENSION = 'IMAGE'`, the primary array's data model.
     Image,
-    /// `XTENSION = 'TABLE'` — ASCII table.
+    /// `XTENSION = 'TABLE'`, an ASCII table.
     AsciiTable,
-    /// `XTENSION = 'BINTABLE'` — binary table (with optional heap).
+    /// `XTENSION = 'BINTABLE'`, a binary table with an optional heap.
     BinTable,
     /// A tiled-compressed image (§10.1): structurally a `BINTABLE` with `ZIMAGE = T`.
     /// `FitsReader::image` reads it like any other image.
@@ -54,9 +50,8 @@ pub enum HduKind {
 }
 
 impl HduKind {
-    /// The kind of the HDU at `position` that `header` describes, from its mandatory
-    /// keywords: `SIMPLE` and `GROUPS` for the primary, `XTENSION` and the `ZIMAGE` or
-    /// `ZTABLE` flag of a tiled-compressed payload for an extension.
+    /// The kind of the HDU at `position` that `header` describes: `SIMPLE` and `GROUPS` for the
+    /// primary, `XTENSION` and the `ZIMAGE` or `ZTABLE` flag for an extension.
     pub(crate) fn from_header(header: &Header, position: HduPosition) -> Result<Self> {
         if position == HduPosition::Primary {
             header
@@ -70,7 +65,6 @@ impl HduKind {
             }
             return Ok(Self::Primary);
         }
-        // `Value::Text` already stripped the trailing spaces of `'IMAGE   '` etc.
         let xtension = header
             .get_text(keywords::XTENSION)?
             .ok_or(FitsError::MissingKeyword {
@@ -79,8 +73,8 @@ impl HduKind {
         Ok(match xtension {
             "IMAGE" => Self::Image,
             "TABLE" => Self::AsciiTable,
-            // §10: a tiled-compressed image/table rides inside a BINTABLE, flagged by
-            // ZIMAGE/ZTABLE; classified by its payload, which is what callers can read.
+            // §10: a tiled-compressed image or table is a BINTABLE flagged by ZIMAGE/ZTABLE,
+            // classified by its payload, which is what callers read.
             "BINTABLE" if header.get_logical(keywords::ZIMAGE)? == Some(true) => {
                 Self::CompressedImage
             }
@@ -102,9 +96,8 @@ impl HduKind {
             Self::Primary => elem
                 .checked_mul(axis_product(&axes, 0)?)
                 .ok_or(FitsError::DataUnitOverflow)?,
-            // `from_header` checked the axes. NAXIS1 is the zero sentinel, so the array
-            // spans axes[1..] — and with no array axis at all each group still holds one
-            // element, not zero.
+            // NAXIS1 is the zero sentinel, so the array spans axes[1..]; with no array axis each
+            // group still holds one element.
             Self::RandomGroups => grouped_data_bytes(elem, axis_product(&axes[1..], 1)?, header)?,
             Self::Image
             | Self::AsciiTable
@@ -118,9 +111,8 @@ impl HduKind {
     }
 }
 
-/// Product of the axis lengths as the on-disk element count, a `u64` rather than the
-/// `usize` of [`crate::image_model::shape_product`] so a 32-bit `usize` does not cap a data
-/// unit.
+/// Product of the axis lengths as the on-disk element count, a `u64` rather than
+/// [`crate::image_model::shape_product`]'s `usize` so a 32-bit `usize` does not cap a data unit.
 ///
 /// A zero-length axis gives 0. `empty` is the count for no axes: 0 for an image (`NAXIS = 0`
 /// has no data), 1 for a random group, which still carries one array element per group.

@@ -12,11 +12,9 @@ use crate::image_model::bitpix::Bitpix;
 use crate::internals::memory;
 use crate::internals::scene;
 
-/// `atomic/parse_header/light` and `atomic/render_header/light`: the header unit of a light,
-/// as a capture program writes it, parsed into a [`Header`], as the reader parses each HDU it
-/// opens, and that header rendered into a reused buffer, as the writer renders each header it
-/// writes. Per card of the unit, the block's blank fill included. The unit is a one-pixel
-/// file's, so it is built at once.
+/// `atomic/parse_header/light` and `atomic/render_header/light`: a capture program's light
+/// header unit parsed into a [`Header`], and rendered into a reused buffer. Per card of the
+/// unit, the block's blank fill included. The unit is a one-pixel file's, so it is built at once.
 pub(crate) fn atomic(c: &mut Criterion) {
     let unit = header_unit();
     let header = Header::parse(&unit).unwrap();

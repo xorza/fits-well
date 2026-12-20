@@ -1,12 +1,10 @@
-# x86-64-v3 (Haswell, 2013; Excavator, 2015): the CPU darkroom builds this crate for, so tests and
-# benches here build the code it ships. An optimization only: the crate has no arch-specific
-# code, so the flag changes the codegen, never the behaviour. `cfg`-scoped rather than `[build]`
-# so non-x86 targets aren't handed a CPU they aren't.
+# x86-64-v3 (Haswell, 2013; Excavator, 2015) is the CPU darkroom builds this crate for. Codegen
+# only, as the crate has no arch-specific code. `cfg`-scoped so non-x86 targets don't get it.
 [target.'cfg(target_arch = "x86_64")']
 rustflags = ["-C", "target-cpu=x86-64-v3"]
 
-# The gate of AGENTS.md. Three feature sets: all features, `compression` without `parallel`, and no
-# codec at all. Each builds, and the tests pass in the first two. No `--workspace`: one crate.
+# The gate of AGENTS.md: all features, `compression` without `parallel`, and no codec at all. The
+# tests run in the first two.
 [alias]
 # `build.warnings` denies cargo's own lints, as `unused_dependencies`, which clippy's `-D warnings`
 # leaves out.
@@ -16,8 +14,8 @@ gate-lint-bare = "clippy --all-targets --no-default-features --features internal
 gate-ship = "clippy --keep-going --config build.warnings=\"deny\" -- -D warnings"
 gate-test = "test --tests --no-fail-fast --all-features"
 gate-test-compression = "test --tests --no-fail-fast --no-default-features --features compression,internals"
-# `-D warnings` through a `cfg(all())` entry, as an env `RUSTDOCFLAGS` would replace the one Darkroom's
-# config holds for x86-64-v3.
+# `-D warnings` through a `cfg(all())` entry, as an env `RUSTDOCFLAGS` would replace the x86-64-v3
+# flags.
 gate-doc = 'doc --no-deps --document-private-items --all-features --keep-going --config target."cfg(all())".rustdocflags=["-D","warnings"]'
 gate-doctest = "test --doc --no-fail-fast --all-features"
 bench-all = "bench --bench fits_well --all-features"

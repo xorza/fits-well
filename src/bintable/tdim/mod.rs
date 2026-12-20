@@ -25,8 +25,8 @@ pub(super) fn parse(value: &str, keyword: Keyword) -> Result<Vec<usize>> {
     Ok(dims)
 }
 
-/// A `TDIMn` shape must name at least one axis and no zero-length one — the rule
-/// both the parsed (`TDIMn` card) and supplied (writer) shapes obey.
+/// A `TDIMn` shape must name at least one axis and no zero-length one, whether parsed from a
+/// `TDIMn` card or supplied by a writer.
 fn validate_shape(dims: &[usize], keyword: Keyword) -> Result<()> {
     if dims.is_empty() || dims.contains(&0) {
         return Err(FitsError::InvalidKeywordValue {

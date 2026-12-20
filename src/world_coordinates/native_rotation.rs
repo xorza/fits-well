@@ -1,5 +1,5 @@
-//! [`NativeRotation`]: the spherical rotation between native and celestial
-//! coordinates (Calabretta & Greisen 2002, §2).
+//! [`NativeRotation`]: the spherical rotation between native and celestial coordinates
+//! (Calabretta & Greisen 2002, §2).
 
 use crate::libm_ext::Libm;
 use crate::world_coordinates::angle;
@@ -9,11 +9,10 @@ use crate::world_coordinates::celestial_coordinate::CelestialCoordinate;
 use crate::world_coordinates::celestial_pole::CelestialPole;
 use crate::world_coordinates::native_coordinate::NativeCoordinate;
 
-/// The rotation through a [`CelestialPole`] (CG 2002 eqs. 2 and 5), with the trig of
-/// the pole's latitude computed once. Each direction takes the latitude by `atan2` from
-/// the components of the rotated unit vector: `asin` of its third component alone
-/// moves the latitude by ε / cos θ for an error ε, which near a pole is far more than
-/// the offset an `f64` holds.
+/// The rotation through a [`CelestialPole`] (CG 2002 eqs. 2 and 5), with the pole latitude's
+/// trig computed once. Each direction takes the latitude by `atan2` of the rotated unit
+/// vector's components: `asin` of its third component alone moves the latitude by ε / cos θ
+/// for an error ε, far more near a pole than the offset an `f64` holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct NativeRotation {
     pub(super) pole: CelestialPole,

@@ -26,11 +26,10 @@ use crate::internals::memory;
 use crate::internals::samples;
 use std::assert_matches;
 
-/// Each integer fixture decodes to the plane it was written from.
 #[test]
 fn decompresses_the_integer_codec_fixtures() {
-    // `fpack -h -s 0 -t 17,17` (CFITSIO 4.070) of the plane `(7919·i + 13) mod 2001 − 1000`:
-    // both halves odd at every level of the inverse transform, the corner case 24×16 never reaches.
+    // `fpack -h -s 0 -t 17,17` (CFITSIO 4.070) of `(7919·i + 13) mod 2001 − 1000`: both halves
+    // odd at every level of the inverse transform, which 24×16 never reaches.
     let odd = odd_plane(17 * 17);
     for (name, shape, want) in [
         (Fixture::CompGzipI16, [24, 16], Data::I16(fixture_plane())),
@@ -48,8 +47,8 @@ fn decompresses_the_integer_codec_fixtures() {
     }
 }
 
-/// Each lossy or float fixture decodes bit for bit to astropy's or cfitsio's
-/// reconstruction, stored as a plain image beside it; a NaN matches any NaN.
+/// Each lossy or float fixture decodes bit for bit to astropy's or cfitsio's reconstruction,
+/// stored beside it; a NaN matches any NaN.
 #[test]
 fn decompresses_to_the_reference_reconstructions() {
     for (compressed, reference, nulls) in [
@@ -107,11 +106,10 @@ fn decompresses_nocompress_tile_verbatim() {
     );
 }
 
-/// A tile's values must fit the image's `BITPIX` before they narrow. The 16-bit image
-/// here holds 40000 and −40000, which `i16` cannot: stored losslessly (a `1PJ`
-/// `UNCOMPRESSED_DATA` cell) that is corrupt data and refused, while HCOMPRESS, whose
-/// lossy reconstruction may overshoot, clamps them to 32767 and −32768, not the −25536
-/// and 25536 a plain `as i16` wraps to.
+/// A tile's values must fit the image's `BITPIX` before they narrow. The 16-bit image holds
+/// 40000 and −40000: stored losslessly (a `1PJ` `UNCOMPRESSED_DATA` cell) that is refused as
+/// corrupt, while lossy HCOMPRESS clamps them to 32767 and −32768, not the −25536 and 25536
+/// a plain `as i16` wraps to.
 #[test]
 fn decoded_values_fit_the_image_bitpix() {
     let values = [40_000i64, -40_000, 7, 8];
@@ -137,8 +135,7 @@ fn decoded_values_fit_the_image_bitpix() {
         Data::I16(vec![i16::MAX, i16::MIN, 7, 8])
     );
 
-    // A fallback cell of the same image is stored losslessly: out of range, it is
-    // corrupt rather than clamped.
+    // A fallback cell is lossless: out of range it is corrupt, not clamped.
     let tile = OneTile::new("HCOMPRESS_1", 16, &[2, 2])
         .heap("COMPRESSED_DATA", 'B', &[])
         .heap(
@@ -179,9 +176,8 @@ fn decoded_values_fit_the_image_bitpix() {
     );
 }
 
-/// A one-tile `NOCOMPRESS` image of two pixels whose `ZMASKCMP = codec` mask, under the
-/// column name `spelling`, marks the first null: `[10, 20]` as `i16` with `BLANK = -999`,
-/// or as `f32`.
+/// A one-tile `NOCOMPRESS` image of `[10, 20]`, as `i16` with `BLANK = -999` or as `f32`,
+/// whose `ZMASKCMP = codec` mask under column name `spelling` marks the first null.
 fn masked_tile(codec: &str, spelling: &str, zbitpix: i64) -> (Header, Table) {
     let mask = TileCodec::named(codec, IntBitpix::U8).encoded(&[2], IntBitpix::U8, &[1, 0]);
     // A `PLIO_1` stream is an array of i16 words, every other codec's of bytes.
@@ -274,10 +270,10 @@ fn mask_its_codec_cannot_hold_is_refused() {
     );
 }
 
-/// `fpack -g1 -q 0` and `fpack -g2 -q 0` (CFITSIO 4.070) of a 24×16 plane
-/// `((7919·i + 13) mod 2001) / 7 − 100`, which is `(odd_plane + 1000) / 7 − 100`, NaN
-/// where `i mod 97 = 5`: `ZQUANTIZ = 'NONE'`, no `ZSCALE`/`ZZERO` column, each tile's
-/// floats gzip'd (and shuffled for `GZIP_2`).
+/// `fpack -g1 -q 0` and `-g2 -q 0` (CFITSIO 4.070) of a 24×16 plane
+/// `((7919·i + 13) mod 2001) / 7 − 100` (`(odd_plane + 1000) / 7 − 100`), NaN where
+/// `i mod 97 = 5`: `ZQUANTIZ = 'NONE'`, no `ZSCALE`/`ZZERO` column, each tile's floats
+/// gzip'd (shuffled for `GZIP_2`).
 #[test]
 fn decompresses_the_lossless_float_fixtures() {
     let plane = || {
@@ -306,8 +302,8 @@ fn decompresses_the_lossless_float_fixtures() {
     }
 }
 
-/// A float image with no `ZSCALE` and no `ZZERO` column is lossless whatever its
-/// `ZQUANTIZ` says, as cfitsio reads it; lossless floats take only a gzip codec.
+/// A float image with no `ZSCALE` or `ZZERO` column is lossless whatever its `ZQUANTIZ`
+/// says, as cfitsio reads it; lossless floats take only a gzip codec.
 #[test]
 fn float_image_without_scale_columns_is_lossless() {
     let values = [1.5f32, -2.25, 3.0, 100.125, 0.0, 7.75, -8.5, 42.0];
@@ -334,9 +330,9 @@ fn float_image_without_scale_columns_is_lossless() {
     );
 }
 
-/// A u16 image's `PLIO_1` stream holds the physical values, and the reader subtracts
-/// 32768 for the stored ones, as cfitsio's `imcomp_decompress_tile` does. The stream
-/// is built here: cfitsio 4.7.0's `fpack -p` aborts on a u16 image.
+/// A u16 image's `PLIO_1` stream holds physical values; the reader subtracts 32768, as
+/// cfitsio's `imcomp_decompress_tile` does. Built here as cfitsio 4.7.0's `fpack -p` aborts
+/// on a u16 image.
 #[test]
 fn plio_of_a_u16_image_holds_its_physical_values() {
     let plio_image = |physical: &[i64], bzero: Option<i64>| {
@@ -510,10 +506,9 @@ fn scale_and_zero_columns_of_any_number_type_read_as_doubles() {
     );
 }
 
-/// `ZSCALE` and `ZZERO` resolve each on its own, as cfitsio's
-/// `imcomp_get_compressed_image_par` resolves them: the keyword fixes the value for every
-/// tile, else the column gives it per tile, else the default (1 and 0). The quantized
-/// integers [10, 99] with a scale of 2 and a zero of 5 are 25 and 203.
+/// `ZSCALE` and `ZZERO` resolve each on its own, as cfitsio's `imcomp_get_compressed_image_par`
+/// does: keyword, else column, else the default (1 and 0). The quantized integers [10, 99]
+/// with a scale of 2 and a zero of 5 are 25 and 203.
 #[test]
 fn scale_and_zero_keywords_fix_every_tile() {
     let quantized = samples::be(&[10i32, 99], i32::to_be_bytes);
@@ -536,9 +531,9 @@ fn scale_and_zero_keywords_fix_every_tile() {
     h.set_internal(keywords::ZSCALE, 2.0);
     assert_eq!(decoded(&h, &tile.table()), Data::F32(vec![25.0, 203.0]));
 
-    // Both as keywords: the image is quantized, not lossless. Stored with GZIP_1, the
-    // quantized integers are as long as the floats, so a lossless read would have taken
-    // their bits for floats; with `ZBLANK = 99` the second is a null.
+    // Both as keywords: quantized, not lossless. With GZIP_1 the quantized integers are as
+    // long as the floats, so a lossless read would take their bits for floats; with
+    // `ZBLANK = 99` the second is a null.
     let tile = OneTile::new("GZIP_1", -32, &[2, 1]).heap(
         "COMPRESSED_DATA",
         'B',
@@ -606,9 +601,8 @@ fn integer_image_maps_its_stored_nulls_to_blank() {
     );
 }
 
-/// A tile takes the first non-empty of its three cells, and reads a fallback only when
-/// the cells before it are empty: a broken `GZIP_COMPRESSED_DATA` descriptor fails no
-/// tile whose `COMPRESSED_DATA` holds it.
+/// A tile takes the first non-empty of its three cells: a broken `GZIP_COMPRESSED_DATA`
+/// descriptor fails no tile whose `COMPRESSED_DATA` holds it.
 #[test]
 fn fallback_cell_is_read_only_when_needed() {
     let tile = OneTile::new("NOCOMPRESS", 16, &[2, 1])
@@ -620,7 +614,7 @@ fn fallback_cell_is_read_only_when_needed() {
         .heap("GZIP_COMPRESSED_DATA", 'B', &[0]);
     let h = tile.header();
     let mut data = tile.data();
-    // The second descriptor's offset, past the heap.
+    // Offset past the heap.
     data[12..16].copy_from_slice(&1000i32.to_be_bytes());
     let table = Table::from_data(&h, data).unwrap();
     assert_eq!(
@@ -664,8 +658,7 @@ fn uncompressed_float_tile_keeps_its_bits() {
 
 #[test]
 fn plain_bintable_as_an_image_is_refused() {
-    // DDTSUVDATA hdu 1 is an ordinary BINTABLE (no ZIMAGE): the decoder reads the
-    // geometry the reader's classification resolves.
+    // DDTSUVDATA hdu 1 is an ordinary BINTABLE (no ZIMAGE).
     let mut f = Fixture::Ddts.stream();
     let table = f.read_table(1).unwrap();
     assert_matches!(
@@ -706,9 +699,8 @@ fn compressed_image_refuses_short_tiles() {
 
 #[test]
 fn decompress_image_refuses_an_overflowing_znaxis_product() {
-    // ZNAXIS1·ZNAXIS2 = 5e9·5e9 = 2.5e19 overflows usize; decode must reject the
-    // header up front (before allocating the output plane), not wrap to a small
-    // buffer and then scatter out of bounds.
+    // ZNAXIS1·ZNAXIS2 = 5e9·5e9 = 2.5e19 overflows usize; decode must reject it before
+    // allocating, not wrap to a small buffer.
     let tile = OneTile::new("GZIP_1", 16, &[5_000_000_000, 5_000_000_000])
         .without_tiles()
         .heap("COMPRESSED_DATA", 'B', &[]);

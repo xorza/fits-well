@@ -12,12 +12,11 @@ use crate::image_model::unsigned_data::UnsignedData;
 use crate::image_model::{Image, Metadata, check_sample_count};
 use std::ops::Range;
 
-/// A borrowed, host-endian view of FITS array samples, tagged by `BITPIX` — the
-/// zero-/low-copy counterpart to the owned [`Data`]. Match it exactly like [`Data`],
-/// or take one type's slice with [`View::as_f32`] and its siblings. A view an
-/// [`ImageReader`](crate::ImageReader) reads borrows its scratch (or the
-/// source bytes for `BITPIX = 8`) and therefore lasts only until the next read; a
-/// random-group view borrows its owning [`crate::io::RandomGroups`].
+/// A borrowed, host-endian view of FITS array samples, tagged by `BITPIX`: the zero- or
+/// low-copy counterpart to the owned [`Data`]. Match it like [`Data`], or take one type's slice
+/// with [`View::as_f32`] and its siblings. A view an [`ImageReader`](crate::ImageReader) reads
+/// borrows its scratch (or the source bytes for `BITPIX = 8`) and lasts only until the next
+/// read; a random-group view borrows its [`crate::io::RandomGroups`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum View<'a> {
     U8(&'a [u8]),
@@ -28,9 +27,8 @@ pub enum View<'a> {
     F64(&'a [f64]),
 }
 
-/// A borrowed image: its shape and scaling paired with a host-endian sample view whose
-/// length the shape fixes. What an [`ImageReader`](crate::ImageReader) reads,
-/// and what [`Image::view`] lends.
+/// A borrowed image: its shape and scaling paired with a host-endian sample view whose length
+/// the shape fixes. What an [`ImageReader`](crate::ImageReader) reads and [`Image::view`] lends.
 #[derive(Debug, Clone, Copy)]
 pub struct Borrowed<'a> {
     pub(crate) shape: &'a [usize],
@@ -39,8 +37,8 @@ pub struct Borrowed<'a> {
 }
 
 impl<'a> Borrowed<'a> {
-    /// `samples` read with `shape` and `scaling`. Errors when the shape's product is not
-    /// the sample count, or the scaling does not fit the samples' `BITPIX`.
+    /// `samples` read with `shape` and `scaling`. Errors when the shape's product is not the
+    /// sample count, or the scaling does not fit the samples' `BITPIX`.
     pub fn new(shape: &'a [usize], samples: View<'a>, scaling: Scaling) -> Result<Self> {
         let view = Self {
             shape,
@@ -52,7 +50,6 @@ impl<'a> Borrowed<'a> {
         Ok(view)
     }
 
-    /// The axis lengths, fastest first.
     pub const fn shape(&self) -> &'a [usize] {
         self.shape
     }
@@ -61,12 +58,10 @@ impl<'a> Borrowed<'a> {
         self.scaling
     }
 
-    /// The host-endian samples, as many as the shape's product.
     pub const fn samples(&self) -> View<'a> {
         self.samples
     }
 
-    /// The image geometry, stored element type, and physical-value scaling.
     pub const fn metadata(&self) -> Metadata<'a> {
         Metadata {
             shape: self.shape,
@@ -75,21 +70,18 @@ impl<'a> Borrowed<'a> {
         }
     }
 
-    /// Append the physical-plane values to `out`: `BZERO + BSCALE × sample` for every
-    /// sample (§3.4), integer samples equal to `BLANK` as `NaN`, float `NaN`/`Inf`
-    /// passed through. The arithmetic runs in `f64`, and an `f32` buffer narrows its
-    /// result, a second rounding. A signed-16 buffer with `BZERO = 32768` gives the `u16`
-    /// value.
+    /// Append the physical-plane values to `out`: `BZERO + BSCALE × sample` (§3.4), integer
+    /// samples equal to `BLANK` as `NaN`, float `NaN`/`Inf` passed through. The arithmetic runs
+    /// in `f64`, and an `f32` buffer narrows its result, a second rounding.
     pub fn physical_into<T: PhysicalSample>(&self, out: &mut Vec<T>) {
         self.samples.extend_physical(&self.scaling, out);
     }
 
-    /// The samples as exact typed integers into `out` when the scaling is precisely a
-    /// FITS unsigned-integer (or signed-byte) convention: `BSCALE == 1`, no `BLANK`, and
-    /// `BZERO` the matching sign-bit offset; `out`'s storage is reused when it holds that
-    /// kind. Unlike [`Self::physical_into`], this is exact for all 64-bit values (no `f64`
-    /// rounding past 2⁵³). `false`, and `out` as it was, for any other scaling or element
-    /// type.
+    /// The samples as exact typed integers into `out` when the scaling is precisely a FITS
+    /// unsigned-integer (or signed-byte) convention: `BSCALE == 1`, no `BLANK`, and the matching
+    /// sign-bit `BZERO`; `out`'s storage is reused when it holds that kind. Unlike
+    /// [`Self::physical_into`], exact for all 64-bit values. `false`, and `out` as it was, for
+    /// any other scaling or element type.
     pub fn unsigned_into(&self, out: &mut UnsignedData) -> bool {
         let Some(kind) = self.scaling.unsigned_kind(self.samples.bitpix()) else {
             return false;
@@ -98,13 +90,11 @@ impl<'a> Borrowed<'a> {
         true
     }
 
-    /// The effective element type these samples represent, resolving the unsigned and
-    /// signed-byte conventions from the stored `BITPIX` and the [`Scaling`].
+    /// The effective element type these samples represent, as [`SampleType::from_scaling`].
     pub fn sample_type(&self) -> SampleType {
         self.metadata().sample_type()
     }
 
-    /// The image, copied into owned storage.
     pub fn to_image(&self) -> Image {
         Image {
             shape: self.shape.to_vec(),
@@ -115,7 +105,6 @@ impl<'a> Borrowed<'a> {
 }
 
 impl<'a> View<'a> {
-    /// The `BITPIX` element kind backing this view.
     pub const fn bitpix(&self) -> Bitpix {
         match self {
             View::U8(_) => Bitpix::U8,
@@ -127,7 +116,6 @@ impl<'a> View<'a> {
         }
     }
 
-    /// Number of samples in the view.
     pub const fn len(&self) -> usize {
         match self {
             View::U8(v) => v.len(),
@@ -143,10 +131,7 @@ impl<'a> View<'a> {
         self.len() == 0
     }
 
-    /// The samples at `range`.
-    ///
-    /// # Panics
-    /// When `range` runs past the view.
+    /// The samples at `range`; panics when `range` runs past the view.
     #[must_use]
     pub fn slice(self, range: Range<usize>) -> Self {
         match self {
@@ -202,8 +187,7 @@ impl<'a> View<'a> {
     }
 
     /// Append the samples to `out` in big-endian order, the inverse of a read's decode: the
-    /// unpadded data unit, which the writer pads to the 2880-byte block grid. Never clears,
-    /// so a writer reusing one buffer across HDUs clears it first.
+    /// unpadded data unit. Never clears, so a writer reusing one buffer across HDUs clears it.
     pub(crate) fn encode_into(&self, out: &mut Vec<u8>) {
         match self {
             View::U8(v) => out.extend_from_slice(v),
@@ -215,9 +199,8 @@ impl<'a> View<'a> {
         }
     }
 
-    /// Append the physical plane of these samples to `out`, as
-    /// [`Scaling::extend_physical`] gives it. The `BITPIX` match runs once for the
-    /// whole view, so a caller wanting a sub-range slices the view, not the loop.
+    /// Append the physical plane of these samples to `out`, as [`Scaling::extend_physical`]
+    /// gives it. The `BITPIX` match runs once for the whole view.
     pub(crate) fn extend_physical<O: PhysicalSample>(self, scaling: &Scaling, out: &mut Vec<O>) {
         match self {
             View::U8(v) => scaling.extend_physical(v, out),
@@ -229,10 +212,7 @@ impl<'a> View<'a> {
         }
     }
 
-    /// The sample at `index` as an `f64`.
-    ///
-    /// # Panics
-    /// When `index` is past the view.
+    /// The sample at `index` as an `f64`; panics when `index` is past the view.
     pub(crate) fn get_f64(self, index: usize) -> f64 {
         match self {
             View::U8(v) => v[index].to_f64(),
@@ -244,7 +224,6 @@ impl<'a> View<'a> {
         }
     }
 
-    /// Copy this borrowed view into the matching owned [`Data`] variant.
     pub fn to_data(&self) -> Data {
         match self {
             View::U8(values) => Data::U8(values.to_vec()),

@@ -66,9 +66,9 @@ fn assert_same_world(table: &Wcs, image: &Wcs, pixels: &[[f64; 2]], context: &st
     }
 }
 
-/// §8.5 and Table 22: a pixel-list WCS on columns 2, 3 and a vector-cell WCS in
-/// column 5 transform exactly like the image WCS with the same keywords, in the
-/// primary description and an alternate one.
+/// §8.5 and Table 22: a pixel-list WCS on columns 2, 3 and a vector-cell WCS in column 5
+/// transform like the image WCS with the same keywords, in the primary and an alternate
+/// description.
 #[test]
 fn table_forms_match_the_equivalent_image_wcs() {
     let image = ROTATED_TAN.wcs(Family::Image, None);
@@ -146,8 +146,8 @@ fn parameter_aliases_match_astropy() {
 }
 
 /// TPV takes `PVi_m` up to m = 39, so a table WCS translates every index: the degree-5
-/// term `x⁵` is m = 17 and the degree-7 term `xy⁶` is m = 35, past the 0 to 20 a
-/// projection takes, and each moves the point as in the image form.
+/// term `x⁵` is m = 17 and the degree-7 term `xy⁶` is m = 35, past the 0 to 20 a projection
+/// takes. Each moves the point as in the image form.
 #[test]
 fn every_tpv_term_is_kept() {
     let tpv = WcsHeader::celestial("TPV", [100.0, 100.0], [150.0, 2.5], [-0.01, 0.01]);
@@ -266,11 +266,11 @@ fn column_poles_match_the_equivalent_image_wcs() {
     }
 }
 
-/// The rank a description takes without `WCSAXES` is the largest axis index of any of its
-/// keywords (Paper I §2.2), for each family and each description. The image family's axis
-/// 4 sits beside `NAXIS = 2`, and the vector-cell family's axis 3 of column 5; `V` and `S`
-/// are the vector cell's short forms of `PV` and `PS`, and the matrices count by their
-/// larger index. An alternate keyword sizes its own description alone.
+/// Without `WCSAXES`, a description's rank is the largest axis index of any of its keywords
+/// (Paper I §2.2), per family and description. The image family's axis 4 sits beside
+/// `NAXIS = 2`, the vector-cell family's axis 3 of column 5; `V` and `S` are its short
+/// forms of `PV` and `PS`, and matrices count by their larger index. An alternate keyword
+/// sizes its own description alone.
 #[test]
 fn each_family_takes_its_rank_from_every_keyword_kind() {
     let image = |alt: &str| -> Vec<Vec<(String, Value)>> {
@@ -366,9 +366,9 @@ fn each_family_takes_its_rank_from_every_keyword_kind() {
     }
 }
 
-/// The vector cell's own forms: an alternate takes the short keyword alone, a leading run
-/// of digits is a two-digit axis, a padded index names no axis, and a column number too
-/// wide for any keyword finds no card.
+/// The vector cell's own forms: an alternate takes the short keyword alone, a leading digit
+/// run is a two-digit axis, a padded index names no axis, and a column number too wide for
+/// any keyword finds no card.
 #[test]
 fn vector_cell_keywords_name_their_axes_by_the_standards_forms() {
     let build = |keyword: &str, value: Value| {
@@ -382,9 +382,9 @@ fn vector_cell_keywords_name_their_axes_by_the_standards_forms() {
         Err(FitsError::MissingKeyword { name: RecordName::Keyword(keyword) }) if keyword == "1CTY5A"
     );
 
-    // A two-digit array axis: the whole leading digit run is the axis, where in
-    // `13PC5` above the run is a *pair* of single-digit axes and the rank comes from
-    // the second. Rank inference has to admit both readings of a leading run.
+    // A two-digit array axis: the whole leading digit run is the axis, where in `13PC5`
+    // above it is a pair of single-digit axes and the rank comes from the second. Rank
+    // inference must admit both readings.
     let two_digit = build("12CTYP5", Value::Text("LINEAR".to_string()));
     assert_eq!(
         Wcs::from_array_column(&two_digit, 5, None)
@@ -395,8 +395,8 @@ fn vector_cell_keywords_name_their_axes_by_the_standards_forms() {
         12
     );
 
-    // A leading zero is not an index (§4.1.2 indices are unpadded), so `03CTYP5`
-    // names no axis and the column has no vector WCS at all.
+    // A leading zero is not an index (§4.1.2), so `03CTYP5` names no axis and the column
+    // has no vector WCS.
     let padded_index = build("03CTYP5", Value::Text("LINEAR".to_string()));
     assert_matches!(
         Wcs::from_array_column(&padded_index, 5, None),
@@ -411,10 +411,10 @@ fn vector_cell_keywords_name_their_axes_by_the_standards_forms() {
     );
 }
 
-/// A table WCS reads its spectral frame and rest value from its columns (`SPECn`,
-/// `RFRQn`), and `write_into` carries them into the image form, so the written description
-/// reads back: `VELO-F2V` needs its rest frequency. Two spectral columns of different rest
-/// frequencies have no one image form, and their write is refused.
+/// A table WCS reads its spectral frame and rest value from its columns (`SPECn`, `RFRQn`)
+/// and `write_into` carries them into the image form, so the description reads back:
+/// `VELO-F2V` needs its rest frequency. Two spectral columns with different rest
+/// frequencies have no one image form and their write is refused.
 #[test]
 fn write_into_carries_a_table_wcs_spectral_frame() {
     let column = |header: &mut Header, n: usize, rest: f64| {

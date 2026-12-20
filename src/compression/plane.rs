@@ -1,12 +1,11 @@
-//! The integer and float sample planes, kept apart by type so that a codec routine
-//! for one plane cannot be handed the other.
+//! The integer and float sample planes, kept apart by type so a codec cannot get the wrong one.
 
 use crate::bintable::element_kind::ElementKind;
 use crate::image_model::bitpix::Bitpix;
 use crate::image_model::view::View;
 
-/// An integer `BITPIX`: the plane the lossless codecs work in, and the one a float
-/// image's quantized tiles are stored at.
+/// An integer `BITPIX`: the lossless codecs' plane and the storage of a float image's
+/// quantized tiles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum IntBitpix {
     U8,
@@ -21,7 +20,6 @@ pub(super) enum FloatBitpix {
     F64,
 }
 
-/// A `BITPIX` by plane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Plane {
     Int(IntBitpix),
@@ -29,8 +27,7 @@ pub(super) enum Plane {
 }
 
 impl IntBitpix {
-    /// The integer of a `RICE_1` `BYTEPIX`, or `None` for a width Rice does not
-    /// define (§10.4.1: 1, 2, 4 or 8).
+    /// The integer of a `RICE_1` `BYTEPIX`; `None` outside §10.4.1's 1, 2, 4 or 8.
     pub(super) const fn from_bytepix(bytepix: usize) -> Option<Self> {
         match bytepix {
             1 => Some(Self::U8),
@@ -41,7 +38,6 @@ impl IntBitpix {
         }
     }
 
-    /// The integer a table column of `kind` stores, or `None` for any other kind.
     pub(super) fn from_tform(kind: ElementKind) -> Option<Self> {
         match Plane::of(kind.bitpix()?) {
             Plane::Int(bitpix) => Some(bitpix),
@@ -71,8 +67,8 @@ impl FloatBitpix {
         }
     }
 
-    /// The integer type of the same width, which lays a float's big-endian bytes out
-    /// for a codec and shuffles them for `GZIP_2`.
+    /// The integer type of the same width, which lays a float's bytes out for a codec and
+    /// shuffles them for `GZIP_2`.
     pub(super) const fn integer_width(self) -> IntBitpix {
         match self {
             Self::F32 => IntBitpix::I32,
@@ -98,7 +94,6 @@ impl Plane {
     }
 }
 
-/// An image's samples by plane.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Samples<'a> {
     Int(IntSamples<'a>),

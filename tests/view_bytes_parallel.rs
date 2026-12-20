@@ -14,13 +14,12 @@ mod support;
 
 use crate::support::peak;
 
-/// Make every worker of the pool block once in rayon's sleep, so the pool holds what that makes
-/// before a run is measured. On macOS std allocates a `Condvar`'s `pthread_cond_t`, 48 B, the
-/// first time it waits (rust-lang/rust#93740), and each rayon worker sleeps on a `Condvar` of its
-/// own; a worker first blocking mid-run put 48, 96 or 144 B past the figure, which the trace of a
-/// loaded Mac caught in `Sleep::sleep`. The calling thread, a worker by `use_current_thread`,
-/// waits on the others while they nap, then the others idle while it naps. A nap far longer than
-/// rayon's spin before it sleeps.
+/// Makes every worker of the pool block once in rayon's sleep, so the pool holds what that
+/// makes before a run is measured. On macOS std allocates a `Condvar`'s `pthread_cond_t`,
+/// 48 B, the first time it waits (rust-lang/rust#93740), and each rayon worker sleeps on its
+/// own; a worker first blocking mid-run put 48, 96 or 144 B past the figure. The calling
+/// thread, a worker by `use_current_thread`, waits on the others while they nap, then they
+/// idle while it naps. A nap is far longer than rayon's spin before it sleeps.
 #[cfg(feature = "parallel")]
 fn block_every_worker_once() {
     use std::thread;

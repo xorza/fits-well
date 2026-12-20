@@ -12,9 +12,8 @@ use crate::image_model::bitpix::Bitpix;
 use crate::image_model::view::View;
 use crate::image_model::{Metadata, shape_product};
 
-/// Incremental image-HDU write for outputs too large to stage in memory. Chunks
-/// are typed host-endian samples; the stream encodes and writes each one
-/// immediately, then finalizes padding and checksums.
+/// Incremental image-HDU write for outputs too large to stage in memory. Chunks are typed
+/// host-endian samples, each encoded and written at once.
 #[derive(Debug)]
 pub struct ImageWriter<'a, W: Write + Seek> {
     writer: &'a mut FitsWriter<W>,
@@ -28,9 +27,8 @@ pub struct ImageWriter<'a, W: Write + Seek> {
 
 impl<'a, W: Write + Seek> ImageWriter<'a, W> {
     /// The stream of an image of `layout`, its header written by `writer` with the
-    /// non-structural cards of `template`. A stream writes its header up front and
-    /// rewrites it at `finish`, so it never reaches `finish_hdu`: it merges the template
-    /// itself.
+    /// non-structural cards of `template`. A stream writes its header up front and rewrites it
+    /// at `finish`, never reaching `finish_hdu`, so it merges the template itself.
     pub(super) fn new(
         writer: &'a mut FitsWriter<W>,
         layout: Metadata<'_>,
@@ -55,7 +53,7 @@ impl<'a, W: Write + Seek> ImageWriter<'a, W> {
 }
 
 impl<W: Write + Seek> ImageWriter<'_, W> {
-    /// Append one typed chunk. Every chunk must have the stream's `BITPIX` type.
+    /// Append one chunk, which must have the stream's `BITPIX` type.
     pub fn write_chunk(&mut self, samples: View<'_>) -> Result<()> {
         if samples.bitpix() != self.bitpix {
             return Err(FitsError::ChunkTypeMismatch {
@@ -76,8 +74,8 @@ impl<W: Write + Seek> ImageWriter<'_, W> {
         Ok(())
     }
 
-    /// Validate the final sample count, write FITS block padding, and patch checksum
-    /// cards in place when enabled.
+    /// Validate the final sample count, pad the last block, and patch checksum cards in place
+    /// when enabled.
     pub fn finish(mut self) -> Result<()> {
         self.writer.ensure_usable()?;
         if self.written_samples != self.expected_samples {
@@ -102,9 +100,8 @@ impl<W: Write + Seek> Drop for ImageWriter<'_, W> {
     }
 }
 
-/// Image header at `position`: the primary array (§4.4.1), or an `IMAGE` extension
-/// (§7.1). The two differ only in the prologue (`SIMPLE`+`EXTEND` vs
-/// `XTENSION`+`PCOUNT`/`GCOUNT`); the axes and scaling keywords are identical.
+/// Image header at `position`: the primary array (§4.4.1) or an `IMAGE` extension (§7.1). They
+/// differ only in the prologue (`SIMPLE`+`EXTEND` vs `XTENSION`+`PCOUNT`/`GCOUNT`).
 pub(super) fn image_header(layout: Metadata<'_>, position: HduPosition) -> Result<Header> {
     let opening = match position {
         HduPosition::Primary => Opening::Primary,

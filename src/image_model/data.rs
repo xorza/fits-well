@@ -32,12 +32,10 @@ impl Data {
         })
     }
 
-    /// The `BITPIX` element kind backing this buffer.
     pub const fn bitpix(&self) -> Bitpix {
         self.view().bitpix()
     }
 
-    /// Number of samples in the buffer.
     pub const fn len(&self) -> usize {
         self.view().len()
     }
@@ -46,7 +44,6 @@ impl Data {
         self.len() == 0
     }
 
-    /// Every sample, borrowed.
     pub const fn view(&self) -> View<'_> {
         match self {
             Self::U8(values) => View::U8(values.as_slice()),

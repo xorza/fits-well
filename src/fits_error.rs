@@ -208,8 +208,7 @@ fn fmt_invalid_value(
     }
 }
 
-/// Which of two axis counts disagreed — the thing the caller supplied, against the
-/// structure it had to match.
+/// Which supplied axis count disagreed with the structure it had to match.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Ranked {
@@ -818,11 +817,10 @@ impl fmt::Display for DescriptorField {
 pub enum FitsError {
     #[error("I/O error: {0}")]
     Io(#[from] io::Error),
-    /// A previous sink error may have left a partial HDU in the output. Further
-    /// writes are rejected because appending cannot repair that FITS stream.
+    /// A sink error may have left a partial HDU in the output; further writes are rejected.
     #[error("writer is unusable after a previous output failure")]
     WriterFailed,
-    /// `write_empty_primary` was called after an HDU, which made the primary.
+    /// `write_empty_primary` was called after an HDU already made the primary.
     #[error("the primary HDU is already written")]
     PrimaryAlreadyWritten,
     /// A keyword name violated FITS syntax.
@@ -892,16 +890,14 @@ pub enum FitsError {
         row: usize,
         defect: AsciiValueDefect,
     },
-    /// Interpreting a valid FITS time value requires leap-second, Earth-orientation,
-    /// or ephemeris data that this format library does not provide;
-    /// [`TimeConversion`] says which conversion needs it.
+    /// A time value needs leap-second, Earth-orientation or ephemeris data this crate does not
+    /// have; [`TimeConversion`] says which conversion.
     #[error("{conversion} requires external astronomical time data")]
     ExternalTimeDataRequired { conversion: TimeConversion },
     /// A stream chunk whose samples are not of the stream's `BITPIX`.
     #[error("a chunk of {got:?} samples was written to a stream of {expected:?} samples")]
     ChunkTypeMismatch { expected: Bitpix, got: Bitpix },
-    /// The variable-length rows built into one column hold two element types: the
-    /// zero-based `row` holds `got`, where the rows before it hold `expected`.
+    /// A variable-length column's zero-based `row` holds `got` where earlier rows hold `expected`.
     #[error("variable-length row {row} holds {got:?} elements, not {expected:?}")]
     MixedArrayRows {
         row: usize,
@@ -955,11 +951,10 @@ pub enum FitsError {
     /// `BITPIX` held a value outside {8, 16, 32, 64, −32, −64}.
     #[error("invalid BITPIX value {code}")]
     InvalidBitpix { code: i64 },
-    /// A header unit ended (ran out of cards) without an `END` record.
+    /// A header unit ended without an `END` record.
     #[error("header unit ended without an END record")]
     MissingEnd,
-    /// A valued record is absent: a mandatory keyword the structure requires, or the
-    /// record a read or an edit names.
+    /// A valued record is absent: a mandatory keyword, or the record a read or edit names.
     #[error("missing keyword {name}")]
     MissingKeyword { name: RecordName },
     /// A keyword's value is refused: [`KeywordDefect`] says why.
@@ -968,8 +963,8 @@ pub enum FitsError {
         keyword: Keyword,
         defect: KeywordDefect,
     },
-    /// An exact FITS integer cannot be represented by the requested bounded type; the
-    /// record it was read from when a header read it.
+    /// An exact FITS integer does not fit the requested type; `name` is its record, if read from a
+    /// header.
     #[error("FITS integer {value} is outside the {target} range")]
     IntegerOutOfRange {
         name: Option<RecordName>,
@@ -979,19 +974,15 @@ pub enum FitsError {
     /// The byte stream ended in the middle of a header or data unit.
     #[error("unexpected end of stream inside a FITS unit")]
     UnexpectedEof,
-    /// The data-unit size implied by the header overflows a 64-bit byte count
-    /// (a malformed or hostile header with absurd `NAXISn`/`PCOUNT`/`GCOUNT`).
+    /// The header's data-unit size overflows a 64-bit byte count.
     #[error("header-implied data-unit size overflows 64 bits")]
     DataUnitOverflow,
-    /// An output or staging buffer sized directly from untrusted FITS metadata is
-    /// too large to allocate. Reader staging and final decompressed image/table
-    /// planes allocate fallibly so hostile dimensions surface as this error rather
-    /// than an out-of-memory process abort.
+    /// A buffer sized from untrusted header metadata is too large to allocate. Such buffers
+    /// allocate fallibly so hostile dimensions end here, not in an abort.
     #[error("header-implied data-unit size ({bytes} bytes) is too large to allocate")]
     DataUnitTooLarge { bytes: u64 },
-    /// A data unit, a part of one, or a buffer handed in held another size than its
-    /// header or its geometry declares — a corrupt or truncated unit, or a caller's
-    /// buffer of the wrong length.
+    /// A data unit, part of one, or a caller's buffer has another size than its header or
+    /// geometry declares.
     #[error("{got} {unit} where {expected} are declared")]
     DataSizeMismatch {
         unit: SizeUnit,
@@ -1062,61 +1053,55 @@ pub enum FitsError {
         count: usize,
         row_width: usize,
     },
-    /// Empty or zero-width column data did not carry enough information to infer
-    /// the intended table row count.
+    /// Empty or zero-width column data cannot give the table's row count.
     #[error(
         "table column {column:?} does not determine a row count; declare the table row count explicitly"
     )]
     TableRowCountUndetermined { column: String },
-    /// Variable-length rows built from a list of rows need at least one row to
-    /// give their element type; an empty column states it with an empty typed
-    /// `ColumnData`.
+    /// Variable-length rows built from a list need one row to give their element type; an empty
+    /// column states it with an empty typed `ColumnData`.
     #[error("variable-length rows need one row to give their element type")]
     EmptyVlaNeedsType,
-    /// A FITS keyword family was addressed with zero even though its indices start at 1.
+    /// A keyword family was addressed with index 0; its indices start at 1.
     #[error("{} indices are 1-based and cannot be zero", .indexed.name())]
     OneBasedIndexRequired { indexed: Indexed },
-    /// A replacement header needs more 2880-byte blocks than the header it replaces in
-    /// place holds.
+    /// A replacement header needs more 2880-byte blocks than the header it replaces in place.
     #[error("the header needs {needed} blocks but the file holds {available} for it")]
     HeaderDoesNotFit { needed: usize, available: usize },
-    /// An optional column keyword (`TSCALn`, `TZEROn`, `TNULLn`, `TDIMn`, `TDISPn`) whose
-    /// value did not read: a read of its column that needs it fails, and the other
-    /// columns read as they are.
+    /// An optional column keyword (`TSCALn`, `TZEROn`, `TNULLn`, `TDIMn`, `TDISPn`) did not
+    /// read. Only a read of its column that needs it fails.
     #[error("column keyword {keyword} is unusable: {source}")]
     InvalidColumnKeyword { keyword: Keyword, source: Arc<Self> },
-    /// The header at HDU `index` did not read, which ended the HDU list there: the HDUs
-    /// before it read as they are (design.md, "A bad header after the primary ends the HDU
-    /// list").
+    /// The header at HDU `index` did not read, which ends the HDU list there (design.md, "A bad
+    /// header after the primary ends the HDU list").
     #[error("HDU {index} has a header that does not read: {source}")]
     DefectiveHdu { index: usize, source: Arc<Self> },
-    /// A file to append to holds bytes after its last HDU, such as special records,
-    /// which a reader stops at, so it would not see an appended HDU.
+    /// A file to append to has bytes after its last HDU, where a reader stops and would miss an
+    /// appended HDU.
     #[error("the last HDU ends at byte {hdu_end}, but the file is {file_len} bytes")]
     TrailingContent { hdu_end: u64, file_len: u64 },
-    /// An edit changes the kind of an HDU, whose data unit is then of the wrong kind.
+    /// An edit changes an HDU's kind, leaving its data unit of the wrong kind.
     #[error("the header makes the {from:?} HDU a {to:?}")]
     HduKindChange { from: HduKind, to: HduKind },
-    /// No HDU carries the extension name, version and level a read named.
+    /// No HDU has the named extension name, version and level.
     #[error("no HDU named {name:?} (EXTVER {version:?}, EXTLEVEL {level:?})")]
     HduNotFound {
         name: String,
         version: Option<i64>,
         level: Option<i64>,
     },
-    /// A read of an HDU of another kind than it reads: an image read of a table, a
-    /// table read of an image, as [`ExpectedHdu`] says.
+    /// A read of an HDU of another kind, as [`ExpectedHdu`] says.
     #[error("the HDU is {got:?}, not {expected}")]
     HduKindMismatch { expected: ExpectedHdu, got: HduKind },
-    /// An IMAGE/primary HDU carries group structure (`PCOUNT ≠ 0` or `GCOUNT ≠ 1`),
-    /// which a plain image array must not have (§4.3).
+    /// An IMAGE or primary HDU has group structure (`PCOUNT ≠ 0` or `GCOUNT ≠ 1`), which a plain
+    /// image must not (§4.3).
     #[error("image HDU has group structure (PCOUNT ≠ 0 or GCOUNT ≠ 1)")]
     ImageHasGroups,
     /// WCS keywords that cannot hold together; [`WcsConflict`] says which.
     #[error("conflicting WCS keywords: {conflict}")]
     ConflictingWcsKeywords { conflict: WcsConflict },
-    /// A complete pixel↔world transform was requested for axes whose nonlinear
-    /// algorithm is not implemented. The indices are zero-based, matching
+    /// A pixel↔world transform was requested for axes whose nonlinear algorithm is not
+    /// implemented. Indices are zero-based, as in
     /// [`crate::world_coordinates::Description::unsupported_axes`].
     #[error("WCS has unsupported nonlinear transforms on zero-based axes {axes:?}")]
     UnsupportedWcsTransform { axes: Vec<usize> },
@@ -1147,9 +1132,8 @@ pub enum FitsError {
     /// An iterative WCS algorithm did not reach a valid solution.
     #[error("{algorithm} WCS iteration did not converge")]
     WcsNoConvergence { algorithm: &'static str },
-    /// An `HCOMPRESS_1` tile with a side under 4 pixels, which cfitsio neither writes
-    /// nor reads; `axis` is 0-based, `length` the shortest tile along it, the last
-    /// tile's remainder included.
+    /// An `HCOMPRESS_1` tile with a side under 4 pixels, which cfitsio neither writes nor reads.
+    /// `axis` is 0-based, `length` the shortest tile along it, the last tile's remainder included.
     #[error("HCOMPRESS_1 tile is {length} pixels along axis {axis}, under the minimum of 4")]
     HcompressTileTooSmall { axis: usize, length: usize },
     /// A tiled-compression feature this crate does not support; [`CompressionFeature`]
@@ -1159,10 +1143,9 @@ pub enum FitsError {
     /// A compressed stream or tile does not decode; [`CompressedDataDefect`] says why.
     #[error("corrupt compressed data: {defect}")]
     CorruptCompressedData { defect: CompressedDataDefect },
-    /// A sample a `PLIO_1` stream cannot hold: its stream value, the sample plus the
-    /// stream's offset, is outside the unsigned 24 bits of the format. `index` is the first
-    /// such sample's index in the image's samples, axis 0 fastest, and `value` the stored
-    /// sample.
+    /// A sample whose `PLIO_1` stream value (the sample plus the stream's offset) is outside the
+    /// format's unsigned 24 bits. `index` is the first such sample's index, axis 0 fastest, and
+    /// `value` the stored sample.
     #[error(
         "PLIO cannot hold sample {index} of value {value}: its stream value is outside 0..=16777215"
     )]
@@ -1170,9 +1153,8 @@ pub enum FitsError {
     /// A `TFORMn` value could not be parsed as a binary-table column format.
     #[error("invalid column format {tform:?}")]
     InvalidTform { tform: String },
-    /// A read of the zero-based `column` that its format does not take, as
-    /// [`ExpectedColumn`] says: a fixed-width read of an array column, a bit read of
-    /// another type.
+    /// A read of the zero-based `column` that its format does not take, as [`ExpectedColumn`]
+    /// says.
     #[error("column {column} is not {expected}")]
     ColumnKindMismatch {
         column: usize,
@@ -1189,8 +1171,7 @@ pub enum FitsError {
     RowWidthMismatch { computed: usize, declared: usize },
 }
 
-/// A conversion that cannot fail, such as a [`Keyword`] passed where a name is
-/// checked into one.
+/// Lets a conversion that cannot fail, as a [`Keyword`] checked into a name, use `?`.
 impl From<Infallible> for FitsError {
     fn from(never: Infallible) -> Self {
         match never {}

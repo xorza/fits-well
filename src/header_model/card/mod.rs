@@ -25,23 +25,19 @@ use std::str;
 pub(super) enum ParsedRecord {
     Record(Record),
     /// A `CONTINUE` record carrying a long-string substring (§4.2.1.2), which
-    /// [`Header::parse`](crate::header_model::Header::parse) folds into the
-    /// preceding value card.
+    /// [`Header::parse`](crate::header_model::Header::parse) folds into the preceding value card.
     Continue {
         substring: String,
         comment: Option<String>,
-        /// Bytes 9–80 as free text: the commentary the record is when no value card
-        /// awaits it.
+        /// Bytes 9–80 as free text: the commentary the record is when no value card awaits it.
         tail: Option<String>,
     },
-    /// The `END` record that terminates a header unit.
     End,
 }
 
 impl ParsedRecord {
-    /// Parse the 80-byte record at 1-based position `record`, pushing each repair it
-    /// makes to `repairs`. A record that does not parse is a [`Record::Malformed`], so a
-    /// parse never fails.
+    /// Parse the 80-byte record at 1-based position `record`, pushing each repair it makes to
+    /// `repairs`. A record that does not parse is a [`Record::Malformed`]; a parse never fails.
     pub(super) fn parse(raw: &[u8; CARD_SIZE], record: usize, repairs: &mut Vec<Repair>) -> Self {
         let mut repair = |kind| repairs.push(Repair { record, kind });
         if is_end_record(raw) {
@@ -57,10 +53,9 @@ impl ParsedRecord {
                 defect,
             })
         };
-        // Records are restricted ASCII (§4.1). A name with another byte names nothing;
-        // elsewhere each such byte reads as `?`, so every fixed-column slice below lands on a
-        // char boundary, and its place decides whether it is a repaired comment or a
-        // malformed value.
+        // Records are restricted ASCII (§4.1). A name with another byte names nothing; elsewhere
+        // each such byte reads as `?`, so every fixed-column slice below lands on a char
+        // boundary, and its place decides whether it is a repaired comment or a malformed value.
         if !raw[..8].is_ascii() {
             return malformed(None, Defect::Name);
         }
@@ -88,9 +83,8 @@ impl ParsedRecord {
         {
             return commentary();
         }
-        // A CONTINUE record (no value indicator; substring quoted from byte 11)
-        // carries one piece of a long string. A malformed CONTINUE reads as
-        // commentary.
+        // A CONTINUE record (no value indicator; substring quoted from byte 11) carries one
+        // piece of a long string. A malformed CONTINUE reads as commentary.
         if commentary_name == CommentaryName::CONTINUE {
             let split = split_value_comment(&text[10..]);
             if &raw[8..10] == b"  " && split.value_token.starts_with('\'') {
@@ -198,9 +192,8 @@ fn ascii_text(raw: &[u8; CARD_SIZE]) -> Cow<'_, str> {
     }
 }
 
-/// Append one or more 80-byte records to `out`. A string value too long for a
-/// single record is split into a `CONTINUE` chain (§4.2.1.2) instead of being
-/// silently truncated; every other card renders to exactly one record.
+/// Append one or more 80-byte records to `out`. A string too long for one record is split
+/// into a `CONTINUE` chain (§4.2.1.2), never truncated.
 pub(crate) fn render_into(record: &Record, out: &mut Vec<u8>) -> Result<()> {
     validate_contents(record)?;
     if let Some(chain) = continuation_chain(record) {
@@ -216,10 +209,8 @@ pub(crate) fn render_into(record: &Record, out: &mut Vec<u8>) -> Result<()> {
     }
 }
 
-/// A card is valid exactly when it renders, and a commentary record when it also reads
-/// back as itself. This runs the same checks without a heap allocation: a single
-/// record renders into a stack array, and a `CONTINUE` chain is valid when its final
-/// record holds the comment.
+/// A card is valid exactly when it renders, and a commentary record when it also reads back
+/// as itself. Runs the same checks without a heap allocation.
 pub(crate) fn validate(record: &Record) -> Result<()> {
     validate_contents(record)?;
     if let Some(chain) = continuation_chain(record) {
@@ -237,9 +228,8 @@ pub(crate) fn validate(record: &Record) -> Result<()> {
     Ok(())
 }
 
-/// Serialize to one 80-byte record in fixed format (§4.2): logical, integer,
-/// real, and complex values are right-justified ending at column 30; character
-/// strings keep their opening quote at column 11.
+/// Serialize to one 80-byte record in fixed format (§4.2): logical, integer, real and complex
+/// values right-justified ending at column 30, strings with the opening quote at column 11.
 fn render_one(record: &Record) -> Result<[u8; CARD_SIZE]> {
     if let Record::Hierarch {
         name,
@@ -283,8 +273,7 @@ fn render_one(record: &Record) -> Result<[u8; CARD_SIZE]> {
     Ok(buf.bytes)
 }
 
-/// The long text value that cannot fit one 80-byte record and so must be
-/// emitted as a `CONTINUE` chain (§4.2.1.2).
+/// The long text value that cannot fit one 80-byte record and so is a `CONTINUE` chain.
 fn continuation_chain(record: &Record) -> Option<LongString<'_>> {
     let (lead, text, comment) = match record {
         Record::Valued {
@@ -299,9 +288,8 @@ fn continuation_chain(record: &Record) -> Option<LongString<'_>> {
         } => (Lead::Hierarch(name), text, comment),
         _ => return None,
     };
-    // The rendered value is the quoted text with each embedded quote doubled; the
-    // comment adds its ` / ` separator. A HIERARCH record first drops its blank
-    // before the `=`.
+    // The rendered value is the quoted text with each embedded quote doubled; the comment adds
+    // its ` / ` separator. A HIERARCH record first drops its blank before the `=`.
     let value_len = 2 + escaped_len(text);
     let comment_len = comment.as_ref().map_or(0, |c| 3 + c.len());
     let tightest = match lead {
@@ -369,7 +357,6 @@ fn validate_contents(record: &Record) -> Result<()> {
     }
 }
 
-/// Result of splitting a value field into its value token and trailing comment.
 #[derive(Debug)]
 struct Split<'a> {
     value_token: &'a str,
@@ -411,7 +398,6 @@ fn split_value_comment(field: &str) -> Split<'_> {
     }
 }
 
-/// The value a value token spells; `None` for one that spells none.
 fn parse_value(token: &str) -> Option<Value> {
     if token.is_empty() {
         Some(Value::Undefined)
@@ -428,10 +414,9 @@ fn parse_value(token: &str) -> Option<Value> {
     }
 }
 
-/// Parse a `'...'` literal: unescape `''` → `'` and drop insignificant trailing
-/// spaces (leading spaces are significant and kept); `None` for an unterminated one, or
-/// one followed by anything but blanks before its comment (§4.2.1.1: the value field is
-/// the string alone).
+/// Parse a `'...'` literal: unescape `''` and drop trailing spaces (leading ones are
+/// significant); `None` for an unterminated one, or one followed by anything but blanks
+/// before its comment (§4.2.1.1).
 fn parse_string(token: &str) -> Option<String> {
     let bytes = token.as_bytes();
     let mut out = String::new();
@@ -459,17 +444,15 @@ fn parse_string(token: &str) -> Option<String> {
     while out.ends_with(' ') {
         out.pop();
     }
-    // §4.2.1.1: trailing blanks are insignificant, but an all-blank (non-null)
-    // string keeps one significant space — that single space is what distinguishes
-    // `'   '` (empty string, length 1) from `''` (null string, length 0).
+    // §4.2.1.1: trailing blanks are insignificant, but an all-blank non-null string keeps one
+    // space; that is what tells `'   '` (length 1) from `''` (null, length 0).
     if out.is_empty() && had_content {
         out.push(' ');
     }
     Some(out)
 }
 
-/// A `(re, im)` complex value; `None` for a token of another form. An integer part
-/// beside a real one widens to `f64`.
+/// A `(re, im)` complex value; an integer part beside a real one widens to `f64`.
 fn parse_complex(token: &str) -> Option<Value> {
     let inner = token.strip_prefix('(')?.strip_suffix(')')?;
     let (re, im) = inner.split_once(',')?;
@@ -506,9 +489,8 @@ fn looks_real(token: &str) -> bool {
         .any(|b| matches!(b, b'.' | b'e' | b'E' | b'd' | b'D'))
 }
 
-/// Parse a FITS real, accepting the Fortran `D`/`d` double-precision exponent.
-/// Non-finite results (`inf`/`NaN`, which Rust's parser accepts and which an
-/// overflowing magnitude produces) are rejected — §4.2.4 has no such value form.
+/// Parse a FITS real, accepting the Fortran `D`/`d` exponent. Non-finite results are
+/// rejected: §4.2.4 has no such form.
 fn parse_real(token: &str) -> Option<f64> {
     // Only the `D`/`d` exponent needs rewriting; the common forms skip the allocation.
     let parsed = if token.bytes().any(|b| b == b'd' || b == b'D') {
@@ -519,8 +501,7 @@ fn parse_real(token: &str) -> Option<f64> {
     parsed.ok().filter(|v| v.is_finite())
 }
 
-/// Errors when `keyword` is a control or commentary keyword, which a valued card
-/// cannot carry.
+/// Errors when `keyword` is a control or commentary keyword, which a valued card cannot carry.
 pub(super) fn validate_valued_keyword(keyword: Keyword) -> Result<()> {
     if [
         keywords::END,
@@ -538,8 +519,7 @@ pub(super) fn validate_valued_keyword(keyword: Keyword) -> Result<()> {
     }
 }
 
-/// Errors with the `text` that `kind` names when it holds a byte outside FITS restricted
-/// ASCII.
+/// Errors with the `text` that `kind` names when it holds a byte outside restricted ASCII.
 pub(crate) fn validate_ascii(text: &str, kind: impl FnOnce() -> TextOrigin) -> Result<()> {
     if text.bytes().all(|byte| (0x20..=0x7e).contains(&byte)) {
         Ok(())
@@ -548,16 +528,13 @@ pub(crate) fn validate_ascii(text: &str, kind: impl FnOnce() -> TextOrigin) -> R
     }
 }
 
-/// Whether `raw` is the `END` record: its name field is `END`. Bytes 9–80 should be
-/// blank (§4.4.1); a record with other bytes there still ends the header, as cfitsio,
-/// which compares only the name, and astropy, which warns, read it, and the parse
-/// reports the repair.
+/// Whether `raw` is the `END` record: its name field is `END`. A record with non-blank bytes
+/// 9–80 (§4.4.1) still ends the header, as in cfitsio and astropy; the parse reports the repair.
 pub(crate) fn is_end_record(raw: &[u8]) -> bool {
     raw.len() == CARD_SIZE && &raw[..8] == b"END     "
 }
 
-/// Free text of a commentary card (bytes 9–80): leading spaces are content and
-/// kept; only insignificant trailing spaces are stripped.
+/// Free text of a commentary card (bytes 9–80): leading spaces are content, trailing are not.
 fn free_text(field: &str) -> Option<String> {
     let trimmed = field.trim_end_matches(' ');
     if trimmed.is_empty() {
@@ -567,8 +544,7 @@ fn free_text(field: &str) -> Option<String> {
     }
 }
 
-/// The `/`-comment of a value card: the separator space is not part of the
-/// comment, so both ends are trimmed to a canonical form.
+/// The `/`-comment of a value card, trimmed at both ends to a canonical form.
 fn comment_text(field: &str) -> Option<String> {
     let trimmed = blank::trim(field);
     if trimmed.is_empty() {
@@ -634,9 +610,9 @@ impl Lead<'_> {
 }
 
 /// A text value rendered as a `CONTINUE` chain (§4.2.1.2): the first record holds
-/// `KEYWORD= 'sub&'` (or `HIERARCH name = 'sub&'`), each following one
-/// `CONTINUE  'sub&'`, and the final substring drops the `&` and carries any comment.
-/// The value is never lost; an over-long comment is rejected instead of clipped.
+/// `KEYWORD= 'sub&'` (or `HIERARCH name = 'sub&'`), each following one `CONTINUE  'sub&'`, and
+/// the final substring drops the `&` and carries any comment. An over-long comment is rejected,
+/// not clipped.
 #[derive(Debug, Clone, Copy)]
 struct LongString<'a> {
     lead: Lead<'a>,
@@ -680,9 +656,8 @@ impl<'a> LongString<'a> {
         })
     }
 
-    /// Whether the comment needs a record of its own: when it does not fit after
-    /// the last substring. Errors when it fits no record at all, or when the lead
-    /// leaves the first record no room for a substring.
+    /// Whether the comment needs a record of its own because it does not fit after the last
+    /// substring. Errors when it fits no record, or the lead leaves the first no room.
     fn comment_needs_own_record(self) -> Result<bool> {
         if self.first_width() == 0 {
             return Err(FitsError::HeaderCardTooLong {
@@ -815,8 +790,7 @@ impl<'k> RecordBuf<'k> {
     }
 }
 
-/// A [`fmt::Write`] sink over a record from a byte position. Running past the
-/// record is a [`fmt::Error`].
+/// A [`fmt::Write`] sink over a record from a byte position; overrunning it is a [`fmt::Error`].
 #[derive(Debug)]
 struct Cursor<'r, 'k> {
     record: &'r mut RecordBuf<'k>,
@@ -905,10 +879,9 @@ fn escaped_len(text: &str) -> usize {
     text.len() + text.bytes().filter(|&byte| byte == b'\'').count()
 }
 
-/// A real that always reads back as [`Value::Real`], never a bare integer: an integral
-/// plain decimal gains `.0`. `Display` never uses an exponent, so an extreme magnitude
-/// (`1e300`) would overflow the value field; the §4.2.4 uppercase-`E` form takes over when
-/// the plain decimal passes 20 characters and the exponent form is shorter.
+/// A real that always reads back as [`Value::Real`]: an integral plain decimal gains `.0`.
+/// `Display` never uses an exponent, so `1e300` would overflow the value field; the §4.2.4
+/// uppercase-`E` form takes over when the plain decimal passes 20 characters and is shorter.
 fn write_real(out: &mut impl fmt::Write, real: f64) -> fmt::Result {
     debug_assert!(real.is_finite());
     let plain = counted_len(format_args!("{real}"));

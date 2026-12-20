@@ -52,7 +52,7 @@ pub struct WriteColumn {
     unit: Option<String>,
     values: WriteColumnData,
     tdim: Option<Vec<usize>>,
-    /// `TSCALn`/`TZEROn` to emit: `data` holds the stored values, and a reader's
+    /// `TSCALn`/`TZEROn` to emit: `data` holds stored values; a reader's
     /// `ColumnReader::physical_into` recovers `TZEROn + TSCALn × stored`.
     scaling: Option<ColumnScaling>,
     /// `TNULLn`: the stored integer marking an undefined element.
@@ -60,14 +60,11 @@ pub struct WriteColumn {
 }
 
 impl WriteColumn {
-    /// A scalar column. Its row count is the payload length.
     pub fn scalar(name: impl Into<String>, data: ColumnData) -> Self {
         Self::fixed(name, data, 1)
     }
 
-    /// A fixed-width column of `repeat` elements per row.
-    ///
-    /// This is the explicit-schema constructor for vector columns and empty
+    /// A fixed-width column of `repeat` elements per row, for vector columns and empty
     /// templates. Prefer [`WriteColumn::scalar`] when every row has one value.
     pub fn fixed(name: impl Into<String>, data: ColumnData, repeat: usize) -> Self {
         Self {
@@ -106,8 +103,8 @@ impl WriteColumn {
     }
 
     /// A variable-length column of `width` descriptors, `P` or `Q`: row `r` stores
-    /// `rows.range(r)` of the values, and the values' type is the heap element type,
-    /// [`ColumnData::Bit`] for a `PX` or `QX` column.
+    /// `rows.range(r)` of the values, whose type is the heap element type ([`ColumnData::Bit`]
+    /// for `PX` or `QX`).
     pub fn vla(name: impl Into<String>, rows: Ragged<ColumnData>, width: DescriptorWidth) -> Self {
         Self {
             name: name.into(),
@@ -145,22 +142,20 @@ impl WriteColumn {
         Ok(Self::fixed(name, ColumnData::Bit(values), width))
     }
 
-    /// Attach a unit (`TUNITn`).
     #[must_use]
     pub fn with_unit(mut self, unit: impl Into<String>) -> Self {
         self.unit = Some(unit.into());
         self
     }
 
-    /// Attach a `TDIMn` array shape (fastest axis first).
+    /// Attach a `TDIMn` shape, fastest axis first.
     #[must_use]
     pub fn with_tdim(mut self, shape: impl Into<Vec<usize>>) -> Self {
         self.tdim = Some(shape.into());
         self
     }
 
-    /// Emit `TSCALn`/`TZEROn` so the stored `data` reads back as
-    /// `TZEROn + TSCALn × stored` physically.
+    /// Emit `TSCALn`/`TZEROn` so the stored `data` reads back as `TZEROn + TSCALn × stored`.
     #[must_use]
     pub const fn with_scaling(mut self, tscale: f64, tzero: f64) -> Self {
         self.scaling = Some(ColumnScaling { tscale, tzero });
@@ -178,7 +173,6 @@ impl WriteColumn {
         matches!(self.values, WriteColumnData::Vla { .. })
     }
 
-    /// The array of a variable-length column at `row`; `None` for a fixed-width column.
     fn array_len(&self, row: usize) -> Option<ArrayLen> {
         match &self.values {
             WriteColumnData::Vla { rows, width } => {
@@ -197,8 +191,7 @@ impl WriteColumn {
         }
     }
 
-    /// The row count the payload implies: `None` for an empty zero-width column,
-    /// which fits any row count.
+    /// The row count the payload implies; `None` for an empty zero-width column, which fits any.
     fn inferred_rows(&self) -> Result<Option<usize>> {
         let (count, row_width) = match &self.values {
             WriteColumnData::Fixed { data, repeat } => (data.len(), *repeat),
@@ -232,7 +225,6 @@ impl Builder {
         }
     }
 
-    /// Declare the row count for an empty/predeclared schema.
     pub const fn with_rows(row_count: usize) -> Self {
         Self {
             row_count: Some(row_count),
@@ -240,8 +232,7 @@ impl Builder {
         }
     }
 
-    /// Add a column and immediately validate its inferred row count against the
-    /// columns already present.
+    /// Add a column, validating its row count against the columns already present.
     pub fn push(&mut self, column: WriteColumn) -> Result<&mut Self> {
         let inferred = column.inferred_rows()?;
         accept_row_count(&mut self.row_count, &column.name, inferred)?;
@@ -249,7 +240,6 @@ impl Builder {
         Ok(self)
     }
 
-    /// Build from an explicit row count and complete column list.
     pub fn with_columns(
         row_count: usize,
         columns: impl IntoIterator<Item = WriteColumn>,
@@ -261,7 +251,6 @@ impl Builder {
         Ok(table)
     }
 
-    /// The extent of the table this writes, checked before any byte is.
     fn layout(&self) -> Result<TableLayout> {
         let row_count = self.row_count.unwrap_or(0);
         validate_table_field_count(self.columns.len())?;
@@ -289,14 +278,13 @@ impl Builder {
         })
     }
 
-    /// The variable-length arrays of `row_count` rows in the order the heap holds them: row by
-    /// row, each variable-length column in turn.
+    /// The variable-length arrays of `row_count` rows in heap order: row by row, each
+    /// variable-length column in turn.
     fn heap_arrays(&self, row_count: usize) -> impl Iterator<Item = ArrayLen> + '_ {
         (0..self.heap_rows(row_count))
             .flat_map(move |r| self.columns.iter().filter_map(move |col| col.array_len(r)))
     }
 
-    /// The heap bytes of row `row`'s arrays.
     #[cfg(feature = "compression")]
     fn row_heap_len(&self, row: usize) -> usize {
         self.columns
@@ -306,8 +294,7 @@ impl Builder {
             .sum()
     }
 
-    /// The rows of `row_count` that put an array in the heap: all of them when a column is
-    /// variable-length, else none, so a table of fixed-width columns walks no row.
+    /// The rows that put an array in the heap: all when a column is variable-length, else none.
     fn heap_rows(&self, row_count: usize) -> usize {
         if self.columns.iter().any(WriteColumn::is_array) {
             row_count
@@ -316,7 +303,6 @@ impl Builder {
         }
     }
 
-    /// The `BINTABLE` extension header (§7.3.1) of the table laid out as `layout`.
     fn header(&self, layout: &TableLayout) -> Result<Header> {
         let mut header = Prologue {
             opening: Opening::Extension(Xtension::BinTable),
@@ -362,8 +348,7 @@ impl Builder {
         Ok(header)
     }
 
-    /// The `BINTABLE` header of the table, and its layout, which [`Builder::encode_chunks`]
-    /// writes the data unit by.
+    /// The `BINTABLE` header and the layout [`Builder::encode_chunks`] writes the data unit by.
     pub(super) fn laid_out(&self) -> Result<LaidOut> {
         let layout = self.layout()?;
         let header = self.header(&layout)?;
@@ -372,8 +357,7 @@ impl Builder {
 
     /// Encode the unpadded data unit laid out as `layout`, a bounded chunk at a time, into
     /// `chunk`, and hand each to `each`: the main table in bands of whole rows up to
-    /// `chunk_bytes`, each column at its row's stride and each array's descriptor in its
-    /// row, then the heap, arrays in row order, gathered to `chunk_bytes`. A chunk is
+    /// `chunk_bytes`, then the heap, arrays in row order, gathered to `chunk_bytes`. A chunk is
     /// larger only for a row or an array larger than it.
     pub(super) fn encode_chunks(
         &self,
@@ -456,8 +440,7 @@ impl Builder {
 
 impl Builder {
     /// The table `FitsWriter::write_table` would write, with the non-structural cards of
-    /// `template`, compressed with `config` straight from the builder's columns: no
-    /// row-major copy of the table is made.
+    /// `template`, compressed with `config` straight from the columns, with no row-major copy.
     #[cfg(feature = "compression")]
     pub(super) fn compress(
         &self,
@@ -474,19 +457,18 @@ impl Builder {
     }
 }
 
-/// A builder's cells by column, and the heap offset each array has in the table
-/// `write_table` writes, which the compressed table keeps in its descriptors.
+/// A builder's cells by column, with each array's heap offset in the table `write_table`
+/// writes, which the compressed table keeps in its descriptors.
 #[cfg(feature = "compression")]
 #[derive(Debug)]
 struct BuilderCells<'a> {
     columns: &'a [WriteColumn],
-    /// Each row's heap offset: where the first of its arrays starts.
+    /// Each row's heap offset, where its first array starts.
     row_starts: Vec<usize>,
 }
 
 #[cfg(feature = "compression")]
 impl<'a> BuilderCells<'a> {
-    /// The cells of `table`'s `row_count` rows, which [`Builder::layout`] checked.
     fn new(table: &'a Builder, row_count: usize) -> Self {
         let rows = table.heap_rows(row_count);
         let mut row_starts = Vec::with_capacity(rows);
@@ -542,7 +524,6 @@ struct ColumnLayout {
     tform: String,
 }
 
-/// The extent of the table a [`Builder`] writes.
 #[derive(Debug)]
 pub(super) struct TableLayout {
     row_count: usize,
@@ -552,20 +533,17 @@ pub(super) struct TableLayout {
 }
 
 impl TableLayout {
-    /// The bytes of the unpadded data unit: the rows, then the heap.
     pub(super) const fn data_len(&self) -> usize {
         self.row_count * self.row_len + self.heap_len
     }
 }
 
-/// A table's header and the layout its data unit is written by.
 #[derive(Debug)]
 pub(super) struct LaidOut {
     pub(super) header: Header,
     pub(super) layout: TableLayout,
 }
 
-/// The heap's length after `array`, which its descriptor addresses at `heap_len`.
 fn next_vla_heap_len(heap_len: usize, array: ArrayLen) -> Result<usize> {
     PqDescriptor {
         count: array.count,
@@ -585,7 +563,6 @@ struct ArrayLen {
     bytes: usize,
 }
 
-/// The layout of `col`, the table's column `n`, after checking it.
 fn validate_column(col: &WriteColumn, row_count: usize, n: usize) -> Result<ColumnLayout> {
     let tdim_keyword = keywords::TDIM.indexed(n)?;
     validate_ascii(&col.name, || TextOrigin::ColumnName)?;
@@ -668,8 +645,8 @@ fn validate_binary_metadata(col: &WriteColumn, kind: ElementKind, n: usize) -> R
     Ok(())
 }
 
-/// Where a column's cells lie in a main table: `row_count` rows of `row_len` bytes,
-/// each cell at `offset` in its row and `repeat` values long.
+/// Where a column's cells lie in a main table: `row_count` rows of `row_len` bytes, each cell
+/// at `offset` in its row and `repeat` values long.
 #[derive(Debug, Clone, Copy)]
 struct Cells {
     row_len: usize,
@@ -678,7 +655,6 @@ struct Cells {
     repeat: usize,
 }
 
-/// A run of a column's values: `data[range]`.
 #[derive(Debug, Clone)]
 struct Values<'a> {
     data: &'a ColumnData,
@@ -686,7 +662,6 @@ struct Values<'a> {
 }
 
 impl Cells {
-    /// Write `values` as stored big-endian bytes, a cell a row.
     fn scatter(self, values: Values<'_>, out: &mut [u8]) {
         let Values { data, range } = values;
         match data {
@@ -795,7 +770,6 @@ fn append_cells(out: &mut Vec<u8>, values: Values<'_>, repeat: usize) {
     cells.scatter(values, &mut out[start..]);
 }
 
-/// Append the heap array `values` to `out`: one cell of all its values.
 fn append_array(out: &mut Vec<u8>, values: Values<'_>) {
     let len = values.range.len();
     append_cells(out, values, len);

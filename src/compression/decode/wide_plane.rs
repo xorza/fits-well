@@ -8,9 +8,8 @@ use crate::compression::decode::tile_scratch_set::TileScratchSet;
 use crate::compression::decode::tile_sources::TileSource;
 use crate::fits_error::Result;
 
-/// What one tile's decode reads: the image's decoder and nulls, the tile's source cell,
-/// its table row and its index in the image's grid, and, for a float image, how its
-/// values come back.
+/// What one tile's decode reads: the image's decoder and nulls, the tile's source cell, its
+/// table row and grid index, and for a float image how its values come back.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TileJob<'a> {
     pub(super) decoder: &'a TileDecoder,
@@ -22,12 +21,10 @@ pub(super) struct TileJob<'a> {
     pub(super) encoding: Option<FloatEncoding>,
 }
 
-/// The plane a tile decodes into: `i64` for an integer image, whose values fit the
-/// stored type afterwards, and the stored type itself for a float one. The two differ in
-/// how a tile is reconstructed and how its nulls are applied.
+/// The plane a tile decodes into: `i64` for an integer image, the stored type for a float one.
 pub(super) trait WidePlane: Copy + Send {
-    /// Decode the tile of `job` into `scratch`, and say what a value outside the stored
-    /// type's range means for it.
+    /// Decodes the tile of `job` into `scratch`, and says what a value outside the stored
+    /// type's range means.
     fn decode_tile(job: TileJob<'_>, scratch: &mut TileScratchSet<Self>) -> Result<Overshoot>;
 }
 

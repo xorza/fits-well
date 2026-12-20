@@ -1,11 +1,9 @@
 //! Byte sources the reader fetches header and data units from.
 //!
-//! A [`Source`] hands back the bytes for a `[offset, offset+len)` range. The
-//! in-memory source ([`SliceSource`]) returns a zero-copy borrow, so decoding reads
-//! straight from the resident bytes; a streaming source ([`StreamSource`] over any
-//! `Read + Seek`) reads the range into a buffer: the caller's own for `read_into` and
-//! `read_append`, else the reader's reused staging buffer, a copy the resident source
-//! never makes.
+//! A [`Source`] hands back the bytes of a `[offset, offset+len)` range. The in-memory
+//! [`SliceSource`] borrows them, so decoding reads straight from the resident bytes; the
+//! [`StreamSource`] over any `Read + Seek` copies the range into the caller's buffer or the
+//! reader's reused staging buffer.
 
 use std::io::Read;
 use std::io::Seek;
@@ -15,9 +13,7 @@ use crate::allocation;
 use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 
-/// Seals [`Source`] so it is a closed set implemented only by the in-tree source
-/// types (`StreamSource`/`SliceSource`) — not an extension point, and
-/// its `slice`/`read_append` plumbing is not a public contract.
+/// Seals [`Source`]: implemented only by the in-tree source types, not an extension point.
 mod sealed {
     #[expect(
         unnameable_types,
@@ -28,25 +24,22 @@ mod sealed {
 impl<R> sealed::Sealed for StreamSource<R> {}
 impl sealed::Sealed for SliceSource<'_> {}
 
-/// A seekable byte source the reader fetches HDU header and data units from.
-/// Sealed — implemented only by this crate's source types, never externally.
+/// A seekable byte source the reader fetches HDU header and data units from. Sealed.
 #[expect(
     unnameable_types,
     reason = "sealed: outside code may use it, never name it"
 )]
 pub trait Source: sealed::Sealed {
-    /// Total byte length of the source. Fixed for the source's lifetime and used to
-    /// reject ranges that run past the end before allocating for them.
+    /// Total byte length, fixed for the source's lifetime; a range past it is rejected before
+    /// anything is allocated for it.
     fn size(&self) -> u64;
 
-    /// The `len` bytes at `offset`, borrowed. The in-memory source returns a slice of
-    /// itself (zero-copy); a streaming source reads into `scratch` and returns a
-    /// slice of that. Errors if the range runs past the source.
+    /// The `len` bytes at `offset`, borrowed: a slice of the source itself when resident, else of
+    /// `scratch`. Errors if the range runs past the source.
     ///
-    /// The borrow is tied to `&mut self` (a streaming source seeks), so a reader hands out
-    /// one data unit at a time even from a resident `SliceSource`; to hold several, read
-    /// each into an owned `Image`. Concurrent zero-copy views would need a separate
-    /// resident-only accessor, added when a caller needs it.
+    /// The borrow is tied to `&mut self` (a streaming source seeks), so a reader hands out one
+    /// data unit at a time even from a resident `SliceSource`; to hold several, read each into an
+    /// owned `Image`.
     fn slice<'a>(
         &'a mut self,
         offset: u64,
@@ -54,11 +47,9 @@ pub trait Source: sealed::Sealed {
         scratch: &'a mut Vec<u8>,
     ) -> Result<&'a [u8]>;
 
-    /// Append the `len` bytes at `offset` to `out` — used where the bytes must outlive
-    /// the read (a parsed table's storage, a table selection). Kept distinct from
-    /// `slice` so a streaming source reads straight into `out` (one copy) instead of
-    /// staging through `scratch` first (two). `out` grows as a `Vec` grows, so a run of
-    /// appends costs linear time.
+    /// Append the `len` bytes at `offset` to `out`, for bytes that must outlive the read. A stream
+    /// reads straight into `out` (one copy) rather than staging through `scratch` (two). `out`
+    /// grows as a `Vec` does, so a run of appends is linear.
     fn read_append(&mut self, offset: u64, len: usize, out: &mut Vec<u8>) -> Result<()>;
 
     /// Fill `out` with the bytes at `offset`: a read that lands in the caller's buffer.
@@ -69,9 +60,8 @@ pub trait Source: sealed::Sealed {
     fn resident(&self) -> Option<&[u8]>;
 }
 
-/// Reject `[offset, offset+len)` that overflows or runs past `size`. A hostile
-/// header can claim a unit far larger than the file; refusing up front avoids a
-/// huge allocation that would only fail at `read_exact`.
+/// Reject `[offset, offset+len)` that overflows or runs past `size`, so a hostile header claiming
+/// a huge unit fails before a huge allocation.
 pub(super) fn check_range(offset: u64, len: usize, size: u64) -> Result<()> {
     if offset.checked_add(len as u64).is_none_or(|end| end > size) {
         return Err(FitsError::UnexpectedEof);
@@ -91,8 +81,7 @@ pub struct StreamSource<R> {
 }
 
 impl<R: Read + Seek> StreamSource<R> {
-    /// Capture the source length once (a single seek to the end), so later reads
-    /// bounds-check without re-seeking.
+    /// Capture the source length once, so later reads bounds-check without re-seeking.
     pub(crate) fn new(mut inner: R) -> Result<Self> {
         let len = inner.seek(SeekFrom::End(0))?;
         Ok(Self {
@@ -150,9 +139,8 @@ impl<R: Read + Seek> Source for StreamSource<R> {
         len: usize,
         scratch: &'a mut Vec<u8>,
     ) -> Result<&'a [u8]> {
-        // `clear` keeps `scratch`'s capacity across calls, so a reused buffer
-        // reallocates only when a larger unit appears, and then to that unit's size. The
-        // range is checked first, so a size past the source never grows it.
+        // `clear` keeps `scratch`'s capacity, so it reallocates only for a larger unit. The range
+        // is checked first, so a size past the source never grows it.
         check_range(offset, len, self.len)?;
         scratch.clear();
         allocation::try_grow_to(scratch, len)?;
@@ -177,9 +165,8 @@ impl<R: Read + Seek> Source for StreamSource<R> {
     }
 }
 
-/// An in-memory byte source: the whole file already resident as a slice (a mapping
-/// the caller holds, or bytes read up front). Fetches return a zero-copy borrow, so
-/// a decode reads straight from these bytes with no staging copy.
+/// An in-memory byte source: the whole file resident as a slice (a mapping the caller holds, or
+/// bytes read up front). Fetches borrow, with no staging copy.
 #[derive(Debug)]
 pub struct SliceSource<'a> {
     bytes: &'a [u8],
@@ -307,7 +294,6 @@ pub(crate) mod internals {
     }
 
     impl<'a> CountedReader<'a> {
-        /// The reader of `bytes`, scanned.
         pub(crate) fn open(bytes: &'a [u8]) -> Self {
             let counting = Counting::new(bytes);
             let fetches = counting.fetches();

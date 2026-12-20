@@ -1,6 +1,5 @@
-//! WCS distortions (Calabretta et al., WCS Paper IV draft): a correction to the pixel
-//! offsets before the matrix (a prior distortion, SIP) or to the intermediate
-//! coordinates after it (a sequent distortion, TPV).
+//! WCS distortions (Calabretta et al., WCS Paper IV draft): a correction to the pixel offsets
+//! before the matrix (prior, SIP) or to the intermediate coordinates after it (sequent, TPV).
 
 pub(crate) mod sip;
 pub(crate) mod tpv;
@@ -17,8 +16,7 @@ pub enum Distortion {
 }
 
 impl Distortion {
-    /// The distortion a `CTYPEia` distortion code names; `None` for one this crate does
-    /// not evaluate.
+    /// The distortion a `CTYPEia` distortion code names; `None` if this crate does not evaluate it.
     pub(crate) fn from_code(code: &str) -> Option<Self> {
         match code {
             "SIP" => Some(Self::Sip),

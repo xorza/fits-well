@@ -34,13 +34,12 @@ impl<'a> ColumnReader<'a> {
         ColumnReader { table, index }
     }
 
-    /// The column's [`Column`] descriptor.
     pub const fn descriptor(&self) -> &'a Column {
         &self.table.columns[self.index]
     }
 
-    /// The column descriptor, rejecting a variable-length (`P`/`Q`) column: those carry
-    /// heap descriptors rather than values, so they go through [`ColumnReader::vla_into`].
+    /// The column descriptor, rejecting a `P`/`Q` column, which goes through
+    /// [`ColumnReader::vla_into`].
     const fn fixed_descriptor(&self) -> Result<&'a Column> {
         let col = self.descriptor();
         match col.tform.storage() {
@@ -49,7 +48,6 @@ impl<'a> ColumnReader<'a> {
         }
     }
 
-    /// The refusal of a read that wanted `expected` of this column.
     const fn mismatch(&self, expected: ExpectedColumn) -> FitsError {
         FitsError::ColumnKindMismatch {
             column: self.index,
@@ -57,20 +55,19 @@ impl<'a> ColumnReader<'a> {
         }
     }
 
-    /// Decode a fixed-width column into `out` as a typed, row-flattened [`ColumnData`],
-    /// whose buffer it reuses when `out` already holds values of this column's type. An
-    /// `A` column keeps every row's field bytes exactly, padding and terminator included;
-    /// read one through [`CharacterField`](crate::table::CharacterField). Variable-length
-    /// (`P`/`Q`) columns error here — use [`ColumnReader::vla_into`].
+    /// Decode a fixed-width column into `out` as a typed, row-flattened [`ColumnData`], reusing
+    /// its buffer when it holds this column's type. An `A` column keeps every field's bytes
+    /// exactly, padding and terminator included; read one through
+    /// [`CharacterField`](crate::table::CharacterField). `P`/`Q` columns error; use
+    /// [`ColumnReader::vla_into`].
     pub fn raw_into(&self, out: &mut ColumnData) -> Result<()> {
         let col = self.fixed_descriptor()?;
         col.decode_cells_into(self.table.cells(col), self.table.extent.row_count, out)
     }
 
-    /// Append the numeric column scaled to its physical plane to `out`: `TZEROn + TSCALn ×
-    /// raw`, mapping integers equal to `TNULLn` to `NaN`. The arithmetic runs in `f64`, and
-    /// an `f32` buffer narrows its result. Errors for the non-numeric kinds
-    /// (`A`/`L`/`X`/`C`/`M`) and variable-length columns.
+    /// Append the numeric column on its physical plane to `out`: `TZEROn + TSCALn × raw`, with
+    /// integers equal to `TNULLn` mapped to `NaN`. Computed in `f64`, narrowed for an `f32`
+    /// buffer. Errors for non-numeric kinds and `P`/`Q` columns.
     pub fn physical_into<T: PhysicalSample>(&self, out: &mut Vec<T>) -> Result<()> {
         let col = self.fixed_descriptor()?;
         let element = col.tform.element();
@@ -85,12 +82,11 @@ impl<'a> ColumnReader<'a> {
         )
     }
 
-    /// Exact typed integers into `out` when the column uses the FITS unsigned (or
-    /// signed-byte) convention — `TSCALn == 1`, no `TNULLn`, `TZEROn` the matching sign-bit
-    /// offset on a `B`/`I`/`J`/`K` column — without the `f64` rounding of
-    /// [`physical_into`](Self::physical_into); `out`'s storage is reused when it holds the
-    /// column's kind. `Ok(false)`, and `out` as it was, for any other column; errors only
-    /// for a variable-length column. Mirrors [`crate::image::Borrowed::unsigned_into`].
+    /// Exact typed integers into `out` when the column uses the FITS unsigned (or signed-byte)
+    /// convention: `TSCALn == 1`, no `TNULLn`, `TZEROn` the sign-bit offset on a `B`/`I`/`J`/`K`
+    /// column. Avoids the `f64` rounding of [`physical_into`](Self::physical_into). `Ok(false)`
+    /// and `out` untouched for any other column; errors only for a `P`/`Q` column. Mirrors
+    /// [`crate::image::Borrowed::unsigned_into`].
     pub fn unsigned_into(&self, out: &mut UnsignedData) -> Result<bool> {
         let col = self.fixed_descriptor()?;
         let Some(kind) = col.tform.element().unsigned_kind(&col.scaling()?) else {
@@ -122,9 +118,8 @@ impl<'a> ColumnReader<'a> {
         )
     }
 
-    /// An `X` (bit-array) column as a borrowed 2-D [`BitColumn`] — `row_count × repeat`
-    /// bits viewed in place over the data unit, MSB-first (bit 0 is the MSB of the
-    /// first byte, §7.3.2), with no per-row allocation. Errors on any non-`X` column.
+    /// An `X` column as a borrowed 2-D [`BitColumn`], `row_count × repeat` bits viewed in place,
+    /// MSB-first (§7.3.2). Errors on any non-`X` column.
     pub fn bits(&self) -> Result<BitColumn<'a>> {
         let col = self.descriptor();
         if col.tform.storage() != Storage::Fixed || col.tform.element() != ElementKind::Bit {
@@ -133,9 +128,9 @@ impl<'a> ColumnReader<'a> {
         Ok(BitColumn::new(self.table, self.index))
     }
 
-    /// Decode a variable-length (`P`/`Q`) column into `out`, whose buffers it reuses:
-    /// every row's heap array, in one [`ColumnData`] with the row ends — a row may be
-    /// empty. A `PX` row is its descriptor's count of bits. Errors for fixed-width columns.
+    /// Decode a `P`/`Q` column into `out`, reusing its buffers: every row's heap array in one
+    /// [`ColumnData`] with the row ends; a row may be empty. A `PX` row is its descriptor's
+    /// count of bits. Errors for fixed-width columns.
     pub fn vla_into(&self, out: &mut Ragged<ColumnData>) -> Result<()> {
         let column = self.vla_column()?;
         let row_count = self.table.extent.row_count;
@@ -150,10 +145,9 @@ impl<'a> ColumnReader<'a> {
         })
     }
 
-    /// Each row of a `P`/`Q` column scaled to its physical plane into `out`, whose buffers
-    /// it reuses: `TZEROn + TSCALn × element`, mapping integers equal to `TNULLn` to `NaN`
-    /// (§6.4 — scaling applies to the heap values). Errors for fixed-width or
-    /// non-numeric-heap columns.
+    /// Each row of a `P`/`Q` column on its physical plane into `out`, reusing its buffers:
+    /// `TZEROn + TSCALn × element`, integers equal to `TNULLn` mapped to `NaN` (§6.4: scaling
+    /// applies to the heap values). Errors for fixed-width or non-numeric-heap columns.
     pub fn vla_physical_into<T: PhysicalSample>(&self, out: &mut Ragged<Vec<T>>) -> Result<()> {
         let column = self.vla_column()?;
         let element = column.element_type();
@@ -221,10 +215,9 @@ impl<'a> ColumnReader<'a> {
         Ok(Ragged::<Vec<Complex<f64>>>::new(values?, ends))
     }
 
-    /// A variable-length `X` (`1PX`/`1QX`) column as a borrowed 2-D [`BitColumn`],
-    /// MSB-first (§7.3.2/§7.3.5 — the descriptor's element count is the bit count). The
-    /// rows are *jagged* (each its own length), so [`BitColumn::row`]`(r).len()` gives a
-    /// row's width. Errors on any non-bit VLA.
+    /// A variable-length `X` (`1PX`/`1QX`) column as a borrowed 2-D [`BitColumn`], MSB-first
+    /// (§7.3.2/§7.3.5: the descriptor's element count is the bit count). Rows are jagged, so
+    /// [`BitColumn::row`]`(r).len()` gives a row's width. Errors on any non-bit VLA.
     pub fn vla_bits(&self) -> Result<BitColumn<'a>> {
         let col = self.descriptor();
         if !matches!(col.tform.storage(), Storage::Array(_))

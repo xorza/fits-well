@@ -35,7 +35,6 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// The time frame `header` declares.
     pub fn from_header(header: &Header) -> Result<Self> {
         Self::parse(header, None)
     }
@@ -156,10 +155,9 @@ fn reference_mjd(header: &Header) -> Result<Mjd> {
     }
 }
 
-/// Resolve a reference epoch from its single (`MJDREF`) and split-precision
-/// (`MJDREFI`+`MJDREFF`) keywords. Per §9.2.2 a *full* integer+fractional split
-/// takes precedence over the single value; otherwise the single value is used,
-/// falling back to a lone split part.
+/// Resolve a reference epoch from its single (`MJDREF`) and split (`MJDREFI`+`MJDREFF`) keywords.
+/// Per §9.2.2 a *full* integer+fractional split takes precedence over the single value, which is
+/// otherwise used, falling back to a lone split part.
 fn resolve_split_ref(
     header: &Header,
     single: Keyword,

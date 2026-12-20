@@ -1,11 +1,9 @@
 //! Binary-table WCS (§8.5, Table 22) rewritten as the equivalent image header.
 //!
-//! A table header addresses its coordinate axes in one of two forms — a *pixel list*
-//! gives each axis its own column (`TCTYPn`), a *vector cell* holds every axis inside
-//! one column indexed by array axis (`iCTYPn`) — and spells each keyword family
-//! differently again for alternate descriptions. [`TableWcs`] resolves the form and
-//! the spelling, then translates the whole description into the image keywords the
-//! rest of the WCS pipeline already evaluates.
+//! A table header addresses its axes as a *pixel list* (one column per axis, `TCTYPn`) or a
+//! *vector cell* (every axis in one column, indexed by array axis, `iCTYPn`), and spells each
+//! keyword family differently again for alternates. [`TableWcs`] resolves both and translates
+//! the description into the image keywords the rest of the WCS pipeline evaluates.
 
 pub(super) mod keyword_spelling;
 pub(super) mod table_axis_keyword;
@@ -30,26 +28,25 @@ use crate::world_coordinates::table_wcs::table_matrix_keyword::TableMatrixKeywor
 use crate::world_coordinates::table_wcs::table_pole_keyword::TablePoleKeyword;
 use crate::world_coordinates::table_wcs::table_wcs_resolver::TableWcsResolver;
 
-/// A Table 22 WCS description: how its axes are addressed, plus the resolver that
-/// spells each keyword family for the selected alternate.
+/// A Table 22 WCS description: how its axes are addressed, plus the resolver that spells each
+/// keyword family for the selected alternate.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TableWcs<'a> {
     resolver: TableWcsResolver,
     form: TableWcsForm<'a>,
 }
 
-/// How a binary-table header addresses the axes of one WCS (Table 22): a pixel list
-/// gives each coordinate axis its own column (`TCTYPn`), while an array cell holds
-/// every axis inside one column, indexed by array axis (`iCTYPn`).
+/// How a binary-table header addresses the axes of one WCS (Table 22): a pixel list gives each
+/// axis its own column (`TCTYPn`), an array cell holds every axis in one column, indexed by
+/// array axis (`iCTYPn`).
 #[derive(Debug, Clone, Copy)]
 enum TableWcsForm<'a> {
     PixelList(&'a [usize]),
     ArrayColumn { naxis: usize, column: usize },
 }
 
-/// A Table 22 description rewritten as the equivalent image header. The spectral
-/// frames travel alongside rather than inside it: they are column-indexed, so they
-/// have no image-keyword spelling.
+/// A Table 22 description rewritten as the equivalent image header. The spectral frames travel
+/// alongside: they are column-indexed, so they have no image-keyword spelling.
 #[derive(Debug)]
 pub(super) struct TranslatedTableWcs {
     pub(super) header: Header,
@@ -57,7 +54,6 @@ pub(super) struct TranslatedTableWcs {
 }
 
 impl<'a> TableWcs<'a> {
-    /// A pixel-list description over the 1-based table `columns`, in axis order.
     pub(super) const fn pixel_list(alt: Alternate, columns: &'a [usize]) -> Self {
         TableWcs {
             resolver: TableWcsResolver::new(alt),
@@ -65,7 +61,6 @@ impl<'a> TableWcs<'a> {
         }
     }
 
-    /// A vector-cell description of rank `naxis` inside the 1-based table `column`.
     pub(super) const fn array_column(alt: Alternate, naxis: usize, column: usize) -> Self {
         TableWcs {
             resolver: TableWcsResolver::new(alt),
@@ -73,8 +68,8 @@ impl<'a> TableWcs<'a> {
         }
     }
 
-    /// The rank of a vector-cell WCS: `WCAXna` when declared, else the highest array
-    /// axis any Table-22 vector keyword names for that column.
+    /// The rank of a vector-cell WCS: `WCAXna` when declared, else the highest array axis any
+    /// Table-22 vector keyword names for that column.
     pub(super) fn array_column_rank(
         header: &Header,
         alt: Alternate,
@@ -88,8 +83,8 @@ impl<'a> TableWcs<'a> {
                     .column_key("WCAX", column)
                     .expect("the rank was read under this keyword"),
             )?,
-            // Highest-first over the axes the cards could name: a blind `(1..=99).rev()`
-            // costs ~800 header lookups per absent axis.
+            // Highest-first over the axes the cards could name: a blind `(1..=99).rev()` costs
+            // ~800 header lookups per absent axis.
             None => candidate_vector_axes(header)
                 .into_iter()
                 .find(|&axis| resolver.vector_axis_present(header, column, axis))
@@ -110,7 +105,7 @@ impl<'a> TableWcs<'a> {
         }
     }
 
-    /// The table column carrying zero-based axis `index` — the pole, spectral, and
+    /// The table column carrying zero-based axis `index`; the pole, spectral and
     /// celestial-frame keywords are column-indexed in both forms.
     const fn column(&self, index: usize) -> usize {
         match self.form {
@@ -169,10 +164,9 @@ impl<'a> TableWcs<'a> {
         }
     }
 
-    /// Rewrite the Table 22 keywords as the equivalent image header — axis type and
-    /// unit, reference point/value/increment/rotation, `PVi_m`, and the linear
-    /// transform — so both table forms evaluate through the same pipeline as an image
-    /// WCS. The celestial pole and frame keywords are left to
+    /// Rewrite the Table 22 keywords as the equivalent image header (axis type and unit,
+    /// reference point/value/increment/rotation, `PVi_m`, linear transform), so both table
+    /// forms evaluate as an image WCS. The pole and frame keywords are left to
     /// [`TableWcs::copy_celestial_keywords`]: the two forms choose their source column
     /// differently.
     pub(super) fn translate(&self, header: &Header) -> Result<TranslatedTableWcs> {
@@ -237,10 +231,9 @@ impl<'a> TableWcs<'a> {
         })
     }
 
-    /// Translate the celestial pole and reference-frame keywords of the celestial
-    /// `columns` into `destination`. The pole is the first column's — a pixel list
-    /// passes its longitude column first, a vector cell its single column — while the
-    /// frame must agree across all of them.
+    /// Translate the celestial pole and reference-frame keywords of the celestial `columns`
+    /// into `destination`. The pole is the first column's (a pixel list passes its longitude
+    /// column first), while the frame must agree across all of them.
     pub(super) fn copy_celestial_keywords(
         &self,
         header: &Header,
@@ -261,11 +254,11 @@ impl<'a> TableWcs<'a> {
 /// highest-first.
 ///
 /// Vector keywords spell their array axis in their leading digits (`iCTYPn`, `iPVn_ma`,
-/// `ijPCna`), so a present axis is always a digit substring of some card's leading run.
-/// Taking every substring over-approximates on purpose: [`TableWcsResolver::vector_axis_present`]
-/// stays the exact test. Parsing each family's grammar in reverse instead would have to
-/// disentangle `ijPCna` from `iCTYPn` and short alternate roots from the primary ones, and a
-/// mistake there silently changes an image's rank.
+/// `ijPCna`), so a present axis is always a digit substring of some card's leading run. Taking
+/// every substring over-approximates on purpose: [`TableWcsResolver::vector_axis_present`]
+/// stays the exact test. Parsing each family's grammar in reverse would have to disentangle
+/// `ijPCna` from `iCTYPn` and short alternate roots from primary ones, and a mistake there
+/// silently changes an image's rank.
 fn candidate_vector_axes(header: &Header) -> Vec<usize> {
     let mut axes: Vec<usize> = Vec::new();
     for keyword in header.iter().filter_map(RecordView::keyword) {

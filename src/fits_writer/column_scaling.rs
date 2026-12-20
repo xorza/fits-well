@@ -4,8 +4,8 @@ use crate::fits_error::KeywordDefect;
 use crate::fits_error::{FitsError, Result};
 use crate::header_model::keywords;
 
-/// The `TSCALn` and `TZEROn` a written column declares (§7.2.2, §7.3.2): its cells hold
-/// the stored values, and a reader recovers `TZEROn + TSCALn × stored`.
+/// The `TSCALn` and `TZEROn` a written column declares (§7.2.2, §7.3.2): its cells hold stored
+/// values, and a reader recovers `TZEROn + TSCALn × stored`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ColumnScaling {
     pub(super) tscale: f64,

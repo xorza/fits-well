@@ -2,9 +2,9 @@
 
 use crate::fits_writer::tests::*;
 
-/// A checksummed HDU verifies, from a stream and from a slice. A flipped data byte fails
-/// both sums, and a flipped byte of the header's blank fill fails only the whole-HDU one.
-/// An unsigned HDU declares neither sum.
+/// A checksummed HDU verifies, from a stream and a slice. A flipped data byte fails both sums,
+/// and one in the header's blank fill fails only the whole-HDU sum. An unsigned HDU declares
+/// neither.
 #[test]
 fn checksums_verify_and_tell_which_part_a_flipped_byte_is_in() {
     let image = Image::new(vec![2, 2], Data::I16(vec![1, 2, 3, 4]), Scaling::IDENTITY).unwrap();
@@ -37,9 +37,9 @@ fn checksums_verify_and_tell_which_part_a_flipped_byte_is_in() {
     }
 }
 
-/// An image of more samples than one encode chunk is summed in a first pass and written
-/// in a second, chunk by chunk: `CHUNK_SAMPLES + 3` samples take two chunks, the second of
-/// 3 samples, and the signed file verifies and reads back each sample.
+/// An image of more samples than one encode chunk is summed in a first pass and written in a
+/// second: `CHUNK_SAMPLES + 3` samples take two chunks, the second of 3, and the signed file
+/// verifies and reads back.
 #[test]
 fn checksummed_image_of_several_chunks_verifies() {
     let len = CHUNK_SAMPLES + 3;

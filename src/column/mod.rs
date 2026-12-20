@@ -1,10 +1,8 @@
 //! Addressing a table column by name or index, shared by both table forms.
 //!
-//! §6.7 (binary) and §7.2.2 (ASCII) give the two forms the same rule: a column is
-//! named by its `TTYPEn` value, compared without regard to case. The two table
-//! models are otherwise unrelated, so the rule lives here rather than being spelled
-//! once per model — and once more in the reader, which resolves names against a
-//! schema parsed without ever reading a table.
+//! §6.7 (binary) and §7.2.2 (ASCII) name a column by its `TTYPEn` value, compared without
+//! regard to case. The rule lives here because the reader also resolves names against a schema
+//! parsed without reading a table.
 
 use crate::fits_error::KeywordDefect;
 use std::result;
@@ -18,15 +16,14 @@ use crate::keyword::Keyword;
 
 /// A table column that may carry a `TTYPEn` name.
 pub(crate) trait Named {
-    /// The column's `TTYPEn` value, or `None` where the card is absent or empty; the
-    /// card's defect when its value does not read.
+    /// The column's `TTYPEn` value, or `None` where absent or empty; the card's defect when it
+    /// does not read.
     fn name(&self) -> Result<Option<&str>>;
 }
 
-/// The index of the first column whose `TTYPEn` matches `name`, compared
-/// case-insensitively. Unnamed columns never match, including on an empty `name`. A
-/// `TTYPEn` that does not read before the match is its defect: that column may be the one
-/// `name` means.
+/// The index of the first column whose `TTYPEn` matches `name`, case-insensitively. Unnamed
+/// columns never match, even an empty `name`. A `TTYPEn` that does not read before the match is
+/// its defect, as that column may be the one `name` means.
 pub(crate) fn index_of<C: Named>(columns: &[C], name: &str) -> Result<Option<usize>> {
     for (index, column) in columns.iter().enumerate() {
         if column
@@ -92,8 +89,7 @@ impl From<&Self> for ColumnSelector<'_> {
 
 impl ColumnSelector<'_> {
     /// The index of the column this selects among `columns`. Errors with
-    /// [`FitsError::IndexOutOfBounds`] for an index past the last column, and with
-    /// [`FitsError::ColumnNotFound`] for a name no column carries.
+    /// [`FitsError::IndexOutOfBounds`] or [`FitsError::ColumnNotFound`].
     pub(crate) fn resolve<C: Named>(self, columns: &[C]) -> Result<usize> {
         match self {
             Self::Index(index) => {
@@ -129,11 +125,9 @@ pub(crate) struct TableShape {
 }
 
 impl TableShape {
-    /// The shape of the table `header` describes. A table is bytes in two axes, one
-    /// group of them (§7.2.1, §7.3.1), so `BITPIX = 8`, `NAXIS = 2` and `GCOUNT = 1`, as
-    /// the data unit the scan sizes from them holds the table's rows. `TFIELDS` is
-    /// checked against [`MAX_TABLE_FIELDS`] here, as it sizes the column list and drives
-    /// the `TFORMn` loop.
+    /// The shape of the table `header` describes: `BITPIX = 8`, `NAXIS = 2` and `GCOUNT = 1`
+    /// (§7.2.1, §7.3.1), as the data unit is bytes in two axes. `TFIELDS` is checked against
+    /// [`MAX_TABLE_FIELDS`] here, as it sizes the column list.
     pub(crate) fn read(header: &Header) -> Result<Self> {
         for (keyword, required) in [
             (keywords::BITPIX, 8),
@@ -187,11 +181,10 @@ pub(crate) fn keyed<T>(keyword: Keyword, read: impl FnOnce() -> Result<T>) -> Ke
     })
 }
 
-/// The keywords both table forms read the same way for a column (§7.2.2, §7.3.2): the
-/// `TTYPEn` name and `TUNITn` unit, an absent or empty card being `None`; `TSCALn` and
-/// `TZEROn`, 1 and 0 when absent; a `TNULLn` of type `N`; and `TDISPn`. Each optional
-/// keyword whose value does not read is kept as its defect, so only the reads that need it
-/// fail.
+/// The keywords both table forms read the same way for a column (§7.2.2, §7.3.2): `TTYPEn`,
+/// `TUNITn`, `TSCALn` and `TZEROn` (1 and 0 when absent), `TNULLn` of type `N`, and `TDISPn`.
+/// An optional keyword that does not read is kept as its defect, so only the reads that need
+/// it fail.
 #[derive(Debug)]
 pub(crate) struct ColumnKeywords<N> {
     name: Keyed<Option<String>>,

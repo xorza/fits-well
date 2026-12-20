@@ -12,7 +12,6 @@ pub(crate) struct Running {
 }
 
 impl Running {
-    /// The sum of no bytes.
     pub(crate) const fn new() -> Self {
         Self {
             sum: 0,
@@ -21,7 +20,6 @@ impl Running {
         }
     }
 
-    /// Add `bytes` to the sum.
     pub(crate) fn update(&mut self, mut bytes: &[u8]) {
         if self.partial_len > 0 {
             let fill = (4 - self.partial_len).min(bytes.len());

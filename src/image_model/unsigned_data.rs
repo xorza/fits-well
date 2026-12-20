@@ -11,11 +11,11 @@ use crate::image_model::view::View;
 use crate::image_model::{flip_i8, flip_u16, flip_u32, flip_u64};
 use crate::ragged::RowValues;
 
-/// A typed integer realization of the FITS unsigned (and signed-byte) storage
-/// conventions: `BSCALE`/`BZERO` for images or `TSCALn`/`TZEROn` for table columns, with
-/// unit scale and the matching sign-bit offset. Values are exact across the whole 64-bit
-/// range (no `f64` rounding), recovered by flipping the stored sign bit. Filled for images
-/// and fixed columns, and held as the values of the one [`Ragged`](crate::table::Ragged)
+/// A typed integer realization of the FITS unsigned (and signed-byte) storage conventions:
+/// `BSCALE`/`BZERO` for images or `TSCALn`/`TZEROn` for table columns, with unit scale and the
+/// matching sign-bit offset. Values are exact across the whole 64-bit range, recovered by
+/// flipping the stored sign bit. Filled for images and fixed columns, and held as the values of
+/// the one [`Ragged`](crate::table::Ragged)
 /// [`crate::table::ColumnReader::vla_unsigned`] gives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UnsignedData {
@@ -38,7 +38,6 @@ impl UnsignedData {
         self.len() == 0
     }
 
-    /// Every value, borrowed.
     pub const fn view(&self) -> UnsignedView<'_> {
         match self {
             Self::I8(values) => UnsignedView::I8(values.as_slice()),
@@ -64,10 +63,10 @@ impl UnsignedData {
         self.view().as_u64()
     }
 
-    /// Recover exact values from big-endian sign-bit-offset storage (the §5.2.5 /
-    /// Table 19 convention) by flipping the stored sign bit. `cells` is one contiguous
-    /// run for an image or heap array, or one strided cell per row for a table column;
-    /// `capacity` is the elements the cells hold in all, reserved fallibly.
+    /// Recover exact values from big-endian sign-bit-offset storage (§5.2.5, Table 19) by
+    /// flipping the stored sign bit. `cells` is one contiguous run for an image or heap array,
+    /// or one strided cell per row for a table column; `capacity` is the elements the cells
+    /// hold in all, reserved fallibly.
     pub(crate) fn from_be_cells<'a>(
         cells: impl Iterator<Item = &'a [u8]>,
         capacity: usize,
@@ -78,8 +77,7 @@ impl UnsignedData {
         Ok(out)
     }
 
-    /// [`UnsignedData::from_be_cells`] into this buffer, of the kind it holds, which it
-    /// refills.
+    /// [`UnsignedData::from_be_cells`] into this buffer, of the kind it holds, refilled.
     pub(crate) fn fill_from_be_cells<'a>(
         &mut self,
         cells: impl Iterator<Item = &'a [u8]>,
@@ -108,7 +106,6 @@ impl UnsignedData {
         }
     }
 
-    /// The kind this buffer holds.
     pub(crate) const fn kind(&self) -> UnsignedKind {
         match self {
             Self::I8(_) => UnsignedKind::I8,
@@ -118,9 +115,8 @@ impl UnsignedData {
         }
     }
 
-    /// This buffer refilled with the exact values of `view`, of the `BITPIX` that `kind`
-    /// was resolved from, by flipping the stored sign bit: its storage reused when it
-    /// holds `kind`.
+    /// This buffer refilled with the exact values of `view`, of the `BITPIX` that `kind` was
+    /// resolved from, reusing its storage when it holds `kind`.
     pub(crate) fn fill_from_view(&mut self, view: View<'_>, kind: UnsignedKind) {
         if self.kind() != kind {
             *self = Self::empty(kind);
@@ -137,7 +133,6 @@ impl UnsignedData {
     }
 }
 
-/// `out` cleared and filled with `values`.
 fn refill<T>(out: &mut Vec<T>, values: impl ExactSizeIterator<Item = T>) {
     out.clear();
     out.extend(values);
@@ -155,8 +150,8 @@ impl RowValues for UnsignedData {
     }
 }
 
-/// `UnsignedData` from a typed vector, and back: the reverse gives the data back when
-/// it holds another type.
+/// `UnsignedData` from a typed vector, and back; the reverse gives the data back when it holds
+/// another type.
 impl<T: UnsignedElement> From<Vec<T>> for UnsignedData {
     fn from(values: Vec<T>) -> Self {
         T::into_data(values)

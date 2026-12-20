@@ -2,8 +2,7 @@
 
 use crate::fits_error::{Result, SizeUnit};
 
-/// The tile's bytes from `stream`, which holds exactly the `expected` bytes of its
-/// samples.
+/// The tile's bytes from `stream`, which holds exactly `expected` bytes.
 pub(super) const fn decode(stream: &[u8], expected: usize) -> Result<&[u8]> {
     if stream.len() != expected {
         return Err(SizeUnit::Bytes.mismatch(expected, stream.len()));

@@ -1,6 +1,6 @@
-//! Files for a cross-check against the reference implementations, which no test here can
-//! run: one image for each codec, a quantized float image, and a table plain and
-//! compressed. Run it on request:
+//! Files for a cross-check against reference implementations, which no test here can run:
+//! one image per codec, a quantized float image, and a plain and a compressed table. Run
+//! it on request:
 //!
 //! ```sh
 //! cargo gate-test -- --ignored writes_files_for_the_reference_readers

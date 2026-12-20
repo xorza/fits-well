@@ -1,11 +1,10 @@
-//! Floating-point quantization (§10.2) — a port of cfitsio's noise estimator
-//! (`FnNoise5_float`), the quantizer (`fits_quantize_float`), and the
-//! `SUBTRACTIVE_DITHER_1` random sequence (`fits_init_randoms`).
+//! Floating-point quantization (§10.2): a port of cfitsio's noise estimator (`FnNoise5_float`),
+//! quantizer (`fits_quantize_float`) and `SUBTRACTIVE_DITHER_1` random sequence
+//! (`fits_init_randoms`).
 //!
-//! A float tile is mapped to integers `i = NINT((f − zzero) / zscale [+ dither])`
-//! and those integers are compressed like an integer image; the decoder inverts
-//! `f = (i [− dither]) · zscale + zzero`. Constant tiles (zero noise) can't be
-//! quantized and are stored as raw gzip'd floats instead.
+//! A float tile maps to integers `i = NINT((f − zzero) / zscale [+ dither])`, compressed like
+//! an integer image; the decoder inverts `f = (i [− dither]) · zscale + zzero`. Constant tiles
+//! (zero noise) are stored as raw gzip'd floats instead.
 
 use std::mem;
 
@@ -21,9 +20,9 @@ pub(super) const NULL_VALUE: i32 = -2_147_483_647;
 /// Quantized integer reserved by `SUBTRACTIVE_DITHER_2` to mark exact zero.
 pub(super) const ZERO_VALUE: i32 = -2_147_483_646;
 
-/// The shared dither sequence (cfitsio `fits_init_randoms`): a Park–Miller minstd
-/// generator (`a = 16807`, `m = 2³¹−1`) seeded at 1, scaled to `[0, 1)`, built at compile
-/// time. A static, as the 40 KB table is read by address, not copied to each use.
+/// The shared dither sequence (cfitsio `fits_init_randoms`): a Park–Miller minstd generator
+/// (`a = 16807`, `m = 2³¹−1`) seeded at 1, scaled to `[0, 1)`, built at compile time. A
+/// static, so the 40 KB table is never copied.
 static RANDOM: [f32; N_RANDOM] = random_values();
 
 #[expect(
@@ -46,8 +45,8 @@ const fn random_values() -> [f32; N_RANDOM] {
     values
 }
 
-/// `(row − 1) mod N_RANDOM` → the starting index into [`RANDOM`] for a
-/// tile, and the first `nextrand` cursor (cfitsio's `iseed`/`nextrand` setup).
+/// A tile's cursor into [`RANDOM`]: `(row − 1) mod N_RANDOM` gives the start (cfitsio's
+/// `iseed`/`nextrand` setup).
 #[derive(Debug)]
 pub(super) struct DitherSequence {
     rand: &'static [f32],
@@ -72,7 +71,7 @@ impl DitherSequence {
         }
     }
 
-    /// The current dither value, then advance the cursor (cfitsio's wrap logic).
+    /// The current dither value, then advances the cursor (cfitsio's wrap logic).
     pub(super) fn next(&mut self) -> f64 {
         let r = f64::from(self.rand[self.nextrand]);
         self.nextrand += 1;
@@ -107,8 +106,7 @@ fn nint(x: f64) -> i32 {
     }
 }
 
-/// The range and the 2nd, 3rd and 5th order noise estimates of a tile's finite
-/// (non-null) pixels.
+/// The range and 2nd, 3rd and 5th order noise estimates of a tile's finite pixels.
 #[derive(Debug, PartialEq)]
 struct TileStatistics {
     min: f64,
@@ -136,10 +134,8 @@ impl TileStatistics {
 #[derive(Debug, Default)]
 pub(super) struct QuantizeScratch {
     pub(super) ints: Vec<i32>,
-    /// An integer tile widened for its noise estimate.
     floats: Vec<f64>,
     row: Vec<f64>,
-    /// A row of an f32 image, its differences taken in `f32`.
     row_single: Vec<f32>,
     /// The differences and the per-row medians, each a non-negative float as its bit
     /// pattern, whose integer order is the floats' `total_cmp` order.
@@ -182,9 +178,9 @@ impl Differences {
 }
 
 /// The float a tile's differences are taken in. Each step rounds once in it, as cfitsio's
-/// `float` and `double` do; for an f32 image that is the `f64` step rounded to `f32`, as
-/// 53 ≥ 2·24 + 2 bits make the double rounding innocuous for `+`, `−` and `×` (Figueroa,
-/// "When is double rounding innocuous?", 1995), without two conversions a step.
+/// `float` and `double` do; for f32 that is the `f64` step rounded to `f32`, innocuous for
+/// `+`, `−` and `×` as 53 ≥ 2·24 + 2 bits (Figueroa, "When is double rounding innocuous?",
+/// 1995).
 trait NoiseFloat:
     Copy
     + PartialEq
@@ -193,7 +189,6 @@ trait NoiseFloat:
     + std::ops::Mul<Output = Self>
 {
     fn of(value: f64) -> Self;
-    /// `|self|` widened to `f64`, as its bit pattern.
     fn abs_bits(self) -> u64;
 }
 
@@ -363,8 +358,8 @@ fn proper_median(v: &mut [u64]) -> f64 {
     }
 }
 
-/// Metadata for the integer plane written into [`QuantizeScratch`]: the
-/// `BSCALE`/`BZERO` (`ZSCALE`/`ZZERO`) that invert it and whether any pixel was null.
+/// The `BSCALE`/`BZERO` (`ZSCALE`/`ZZERO`) that invert the plane in [`QuantizeScratch`], and
+/// whether any pixel was null.
 #[derive(Debug)]
 pub(super) struct Quantized {
     pub(super) bscale: f64,
@@ -372,8 +367,8 @@ pub(super) struct Quantized {
     pub(super) has_null: bool,
 }
 
-/// The default `ZDITHER0` of an image: `(Σ bytes of every sample mod 10000) + 1`. A
-/// byte sum does not depend on the byte order.
+/// The default `ZDITHER0`: `(Σ bytes of every sample mod 10000) + 1`; a byte sum is
+/// independent of byte order.
 pub(super) fn sample_seed(samples: FloatSamples<'_>) -> i64 {
     fn byte_sum(bits: u64) -> u64 {
         bits.to_ne_bytes().iter().map(|&byte| u64::from(byte)).sum()
@@ -394,13 +389,11 @@ pub(super) struct Quantizer {
     pub(super) precision: Precision,
     pub(super) step: QuantizationStep,
     pub(super) method: DitherMethod,
-    /// `ZDITHER0`, which a tile's 0-based index offsets into the dither sequence; no
-    /// sequence runs without a dither.
+    /// `ZDITHER0`, which a tile's 0-based index offsets into the dither sequence.
     pub(super) zdither0: i64,
 }
 
-/// One tile's values, row-major with `width` values to a row, and its 0-based index
-/// in the image.
+/// One tile's values, row-major with `width` per row, and its 0-based index in the image.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct TileValues<'a> {
     pub(super) values: &'a [f64],
@@ -409,10 +402,9 @@ pub(super) struct TileValues<'a> {
 }
 
 impl Quantizer {
-    /// Quantize a float tile into `scratch.ints`. Non-finite pixels become
-    /// [`NULL_VALUE`] and, for `Subtractive2`, exact zeros become [`ZERO_VALUE`]. Returns
-    /// `None` when the tile can't be quantized (no finite data, constant data, or a range
-    /// wider than the int domain) — the caller then stores the raw floats losslessly.
+    /// Quantizes a float tile into `scratch.ints`. Non-finite pixels become [`NULL_VALUE`]
+    /// and, for `Subtractive2`, exact zeros become [`ZERO_VALUE`]. `None` when the tile can't
+    /// be quantized (no finite data, constant data, or a range wider than the int domain).
     pub(super) fn quantize(
         &self,
         tile: TileValues<'_>,
@@ -441,9 +433,9 @@ impl Quantizer {
 
         let has_null = fdata.iter().any(|v| !v.is_finite());
         let dither2 = method == DitherMethod::Subtractive2;
-        // When nulls are present (or for DITHER_2), shift the range above the reserved
-        // values so NULL_VALUE/ZERO_VALUE never collide with real data; otherwise fudge
-        // the zero point to an integer multiple of delta (stable across re-compression).
+        // With nulls (or DITHER_2), shift the range above the reserved values so they never
+        // collide with data; otherwise put the zero point at a multiple of delta, stable
+        // across re-compression.
         let zeropt = if has_null || dither2 {
             est.min - delta * (f64::from(NULL_VALUE) + N_RESERVED_VALUES)
         } else if (est.max - est.min) / delta < INT_MAX - N_RESERVED_VALUES {

@@ -5,9 +5,8 @@ use crate::keyword::Keyword;
 
 use crate::world_coordinates::table_wcs::keyword_spelling::KeywordSpelling;
 
-/// One of the six per-axis keyword families a WCS axis is described by. Table 22
-/// gives each a shortened column-indexed spelling — and a second, further shortened
-/// one for alternate descriptions, where the suffix letter costs a character.
+/// One of the six per-axis keyword families a WCS axis is described by. Table 22 gives each a
+/// shortened column-indexed spelling, and a further shortened one for alternate descriptions.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum TableAxisKeyword {
     Type,
@@ -47,7 +46,6 @@ impl TableAxisKeyword {
         }
     }
 
-    /// The image-header root this family translates to.
     pub(super) const fn image_root(self) -> Keyword {
         match self {
             Self::Type => keywords::CTYPE,

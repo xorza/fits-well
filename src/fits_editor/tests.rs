@@ -17,8 +17,7 @@ use crate::internals::memory;
 use crate::internals::memory::MemoryWriter;
 use crate::reader::FitsReader;
 
-/// A primary image, a binary table and an image extension, written by `writer`, which
-/// sets the form.
+/// A primary image, a binary table and an image extension, written by `writer`.
 fn three_hdus(writer: MemoryWriter) -> Vec<u8> {
     let primary = Image::new(vec![4, 3], (0..12).collect::<Vec<i16>>(), Scaling::IDENTITY).unwrap();
     let table = Builder::with_columns(
@@ -43,15 +42,14 @@ fn outside(file: &[u8], range: std::ops::Range<usize>) -> Vec<u8> {
     [&file[..range.start], &file[range.end..]].concat()
 }
 
-/// A header replaced in place by one of the same and of fewer records keeps the file's
-/// length, its data and every byte outside the header; one that needs another block is
-/// `HeaderDoesNotFit` with the counts, and a different data unit `DataSizeMismatch`.
+/// A header replaced in place by one of the same or fewer records keeps the file's length, data
+/// and every byte outside the header; one that needs another block is `HeaderDoesNotFit`, and a
+/// different data unit `DataSizeMismatch`.
 #[test]
 fn replace_header_writes_in_place() {
     let original = plain_file();
     let mut editor = FitsEditor::open(Cursor::new(original.clone())).unwrap();
-    // The editor selects and lists as the reader does: the primary and the last image
-    // extension are the images.
+    // The editor selects and lists as the reader does.
     assert_eq!(editor.hdu(2).unwrap().index, 2);
     assert_eq!(
         editor.images().map(|hdu| hdu.index).collect::<Vec<_>>(),
@@ -127,9 +125,8 @@ fn replace_header_writes_in_place() {
     );
 }
 
-/// `with_spare_records(40)` gives each header room for 40 more records: a primary of
-/// `n` records takes `⌈(n + 40 + 1)/36⌉` blocks, `END` included, and its header grown by
-/// 40 records fits in place, read back and replaced again.
+/// `with_spare_records(40)` gives each header room for 40 more records: a primary of `n` records
+/// takes `⌈(n + 40 + 1)/36⌉` blocks, `END` included, and a header grown by 40 fits in place.
 #[test]
 fn spare_records_leave_room_for_an_edit() {
     let file = three_hdus(memory::memory_writer().with_spare_records(40));
@@ -158,10 +155,10 @@ fn spare_records_leave_room_for_an_edit() {
     );
 }
 
-/// A header that grows past its blocks writes the whole file to a second sink, every
-/// other HDU and every data unit as they were; the file itself is left as it was. The
-/// new header keeps the free records of the old: 40 spare records before the edit give
-/// 40 after it, and a header 60 records longer takes `⌈(n + 60 + 40 + 1)/36⌉` blocks.
+/// A header that grows past its blocks writes the whole file to a second sink, other HDUs and
+/// data units unchanged and the file itself untouched. The new header keeps the old one's free
+/// records: 40 spare before the edit give 40 after, and a header 60 records longer takes
+/// `⌈(n + 60 + 40 + 1)/36⌉` blocks.
 #[test]
 fn replace_header_into_writes_a_whole_file() {
     let original = three_hdus(memory::memory_writer().with_spare_records(40));
@@ -202,9 +199,9 @@ fn replace_header_into_writes_a_whole_file() {
     );
 }
 
-/// A replaced header that holds `CHECKSUM` gets a valid one: from its `DATASUM`, or
-/// from the data unit when it holds none, or one that is blank, empty or no sum. The
-/// editor's HDU records match a scan of the edited file.
+/// A replaced header that holds `CHECKSUM` gets a valid one: from its `DATASUM`, or from the
+/// data unit when it has none or a blank, empty or invalid one. The editor's HDU records match
+/// a scan of the edited file.
 #[test]
 fn replace_header_keeps_the_checksum_valid() {
     let file = three_hdus(memory::memory_writer().with_checksums());
@@ -239,8 +236,8 @@ fn replace_header_keeps_the_checksum_valid() {
     assert_eq!(records, scanned);
 }
 
-/// `append` gives a writer at the end of a file that ends on a block boundary, and
-/// refuses one that does not.
+/// `append` gives a writer at the end of a file that ends on a block boundary, and refuses one
+/// that does not.
 #[test]
 fn append_adds_an_hdu() {
     let editor = FitsEditor::open(Cursor::new(plain_file())).unwrap();
@@ -261,8 +258,7 @@ fn append_adds_an_hdu() {
         Data::U8(vec![7, 8, 9])
     );
 
-    // A block of zeros after the last HDU stays on the block grid, and a reader stops at
-    // it: what follows it would not be read.
+    // A block of zeros after the last HDU stays on the block grid, and a reader stops at it.
     let file = plain_file();
     let hdu_end = u64::try_from(file.len()).unwrap();
     for trailing in [10, BLOCK_SIZE] {
@@ -276,9 +272,8 @@ fn append_adds_an_hdu() {
                 if end == hdu_end && len == file_len
         );
     }
-    // A header after the last HDU that does not read ends the HDU list, and the file does
-    // not end at the last HDU it holds, so an append is refused as it is for trailing
-    // bytes.
+    // A header after the last HDU that does not read ends the HDU list, so an append is refused
+    // as for trailing bytes.
     let mut damaged = file.clone();
     damaged.extend_from_slice(&cards::records(&["XTENSION= 'IMAGE   '"]));
     damaged.resize(file.len() + BLOCK_SIZE, b' ');

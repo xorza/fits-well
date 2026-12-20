@@ -4,20 +4,15 @@ use crate::world_coordinates::celestial_axis::CelestialAxis;
 use crate::world_coordinates::distortion::Distortion;
 use crate::world_coordinates::projection::Projection;
 
-/// A `CTYPEia` value split into its parts: the coordinate-type name, the algorithm or
-/// projection code the `-` padding separates from it (`RA---TAN` → `RA` and `TAN`), and
-/// a distortion code after the projection in the 12-character 4-3-3 form
-/// (`RA---TAN-SIP`), as wcslib excises one from any projection (`wcs.c`, `wcsset`). A
-/// value with no hyphen-delimited suffix is a bare coordinate type.
+/// A `CTYPEia` value split into coordinate-type name, algorithm or projection code (`RA---TAN`
+/// → `RA` and `TAN`), and a distortion code after the projection in the 12-character 4-3-3
+/// form (`RA---TAN-SIP`), as wcslib excises one from any projection (`wcs.c`, `wcsset`).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Ctype<'a> {
-    /// The whole value, as the header holds it.
     pub(crate) value: &'a str,
-    /// The coordinate-type name, blanks trimmed.
     pub(crate) head: &'a str,
-    /// The trailing algorithm code; `None` for a bare head.
     pub(crate) algorithm: Option<&'a str>,
-    /// The distortion code of a 12-character value; `None` for another.
+    /// The distortion code of a 12-character value.
     pub(crate) distortion: Option<&'a str>,
 }
 
@@ -40,9 +35,9 @@ impl<'a> Ctype<'a> {
         }
     }
 
-    /// The projection a celestial axis's algorithm names, with the distortion its code
-    /// or its algorithm names: `TPV` is `TAN` with the TPV polynomial. `None` when either
-    /// is one this crate does not evaluate.
+    /// The projection a celestial axis's algorithm names, with the distortion its code or its
+    /// algorithm names (`TPV` is `TAN` with the TPV polynomial); `None` when this crate does
+    /// not evaluate either.
     pub(super) fn projection(self) -> Option<(Projection, Option<Distortion>)> {
         let (projection, algorithm_distortion) = match self.algorithm? {
             "TPV" => (Projection::Tan, Some(Distortion::Tpv)),
@@ -56,16 +51,15 @@ impl<'a> Ctype<'a> {
         Some((projection, distortion))
     }
 
-    /// The celestial coordinate this axis carries (§8.2): `RA` and the `xLON`/`yzLN`
-    /// forms are longitudes; `DEC` and `xLAT`/`yzLT` are latitudes; `None` for any
-    /// non-celestial axis.
+    /// The celestial coordinate this axis carries (§8.2): `RA` and `xLON`/`yzLN` are
+    /// longitudes, `DEC` and `xLAT`/`yzLT` latitudes.
     pub(super) fn celestial_axis(self) -> Option<CelestialAxis> {
         self.celestial_system().map(|system| system.axis)
     }
 
-    /// The celestial coordinate this axis carries and the system it belongs to: the head
-    /// without its `LON`/`LAT`/`LN`/`LT` suffix, so `GLON` and `GLAT` share `G` and `HPLN`
-    /// and `HPLT` share `HP`; `RA` and `DEC` share the equatorial system.
+    /// [`Self::celestial_axis`] with the system it belongs to: the head without its
+    /// `LON`/`LAT`/`LN`/`LT` suffix, so `GLON` and `GLAT` share `G`; `RA` and `DEC` share the
+    /// equatorial system.
     pub(super) fn celestial_system(self) -> Option<CelestialSystem<'a>> {
         let head = self.head;
         let (axis, system) = if head == "RA" {
@@ -91,6 +85,5 @@ impl<'a> Ctype<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct CelestialSystem<'a> {
     pub(super) axis: CelestialAxis,
-    /// What the longitude and latitude of one system share in their names.
     pub(super) system: &'a str,
 }

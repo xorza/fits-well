@@ -12,41 +12,35 @@ use crate::world_coordinates::distortion::sip::Sip;
 use crate::world_coordinates::header_read;
 use crate::world_coordinates::projected_celestial_axes::ProjectedCelestialAxes;
 
-/// The matrix `A` mapping `(pixel − CRPIX)` to intermediate world coordinates, held
-/// beside its LU factors, which solve the inverse direction in place. Both are row-major
-/// `naxis²`.
+/// The matrix `A` mapping `(pixel − CRPIX)` to intermediate world coordinates, beside its LU
+/// factors, which solve the inverse in place. Both are row-major `naxis²`.
 #[derive(Debug, Clone)]
 pub(super) struct LinearTransform {
     matrix: Vec<f64>,
     factors: LuFactors,
     naxis: usize,
-    /// `CRPIXi`, the 1-based reference pixel.
     crpix: Vec<f64>,
-    /// SIP, a prior distortion of the offsets of the first two pixel axes.
     sip: Option<Sip>,
 }
 
-/// The LU factors of a row-major `n×n` matrix `A` with partial pivoting, `P·A = L·U`: `U`
-/// on and above the diagonal, the unit-diagonal `L` below it, and `P` as the row each
-/// step swapped into place. Solving with them is as accurate as a product with the
-/// explicit inverse or better, and it needs no buffer beside the right-hand side
-/// (Higham, *Accuracy and Stability of Numerical Algorithms*, §14.1).
+/// The LU factors of a row-major `n×n` matrix `A` with partial pivoting, `P·A = L·U`: `U` on
+/// and above the diagonal, the unit-diagonal `L` below it, and `P` as the row each step
+/// swapped into place. Solving with them is as accurate as the explicit inverse or better and
+/// needs no buffer beside the right-hand side (Higham, *Accuracy and Stability of Numerical
+/// Algorithms*, §14.1).
 #[derive(Debug, Clone)]
 struct LuFactors {
     lu: Vec<f64>,
-    /// One row for each column, so its length is `n`.
     swaps: Vec<usize>,
 }
 
-/// The matrix as the header spells it, before the per-axis unit factors are known.
-/// The `CD`/`PC`/`CROTA` conventions are resolved and validated as the header is
-/// read; the scaling and the inversion wait for the axis parse to report each axis's
-/// unit factor.
+/// The matrix as the header spells it, before the per-axis unit factors are known. The
+/// `CD`/`PC`/`CROTA` conventions are resolved and validated on read; scaling and inversion
+/// wait for the axis parse.
 #[derive(Debug)]
 pub(super) struct LinearMatrix {
     values: Vec<f64>,
     naxis: usize,
-    /// The `PC` and `CDELT` the values are the product of, in wcslib's form.
     declared: DeclaredMatrix,
 }
 
@@ -55,12 +49,10 @@ pub(super) struct LinearMatrix {
 /// its rotation gives.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DeclaredMatrix {
-    /// Row-major `naxis²`.
     pub(crate) pc: Vec<f64>,
     pub(crate) cdelt: Vec<f64>,
 }
 
-/// One `PCi_ja`/`CDi_ja` keyword the header carries, with its zero-based cell.
 #[derive(Debug)]
 struct MatrixCell {
     keyword: Keyword,
@@ -109,13 +101,11 @@ fn matrix_cells(header: &Header, root: &str, alt: Alternate, naxis: usize) -> Ve
 }
 
 impl LinearMatrix {
-    /// Read the header's linear keywords.
-    ///
-    /// The forms (§8.1): `CDi_j`, `PCi_j × CDELTi`, the legacy `CROTAi` rotation of the
-    /// celestial pair, or a bare `CDELT` diagonal. Two forms that disagree are refused
-    /// (design.md, "Two linear forms that disagree are refused"): `PC` with `CD`, or either
-    /// with a nonzero `CROTA` of the latitude axis. A zero `CROTA`, or one on another axis,
-    /// has no effect and is not read.
+    /// Read the header's linear keywords (§8.1): `CDi_j`, `PCi_j × CDELTi`, the legacy
+    /// `CROTAi` rotation of the celestial pair, or a bare `CDELT` diagonal. Two forms that
+    /// disagree are refused (design.md, "Two linear forms that disagree are refused"): `PC`
+    /// with `CD`, or either with a nonzero `CROTA` of the latitude axis. A zero `CROTA`, or
+    /// one on another axis, has no effect and is not read.
     pub(super) fn from_header(
         header: &Header,
         alt: Alternate,
@@ -172,11 +162,10 @@ impl LinearMatrix {
             values[cell.index(naxis)] = cdelt[cell.row] * value;
             declared.pc[cell.index(naxis)] = value;
         }
-        // Legacy CROTA: rotate the celestial 2-axis sub-block, which no other form holds.
-        // The matrix is built from the `PC` it declares, `CDELT` times each row, as a read
-        // of that `PC` builds it, so a written CROTA header reads back bit for bit. The
-        // sine and cosine are exact at multiples of 90°, so `CROTA2 = 90` writes no
-        // cross term of 6e-17.
+        // Legacy CROTA rotates the celestial 2-axis sub-block, which no other form holds. The
+        // matrix is built from the declared `PC`, `CDELT` times each row, as a read of that
+        // `PC` builds it, so a written CROTA header reads back bit for bit. Sine and cosine
+        // are exact at multiples of 90°, so `CROTA2 = 90` writes no cross term of 6e-17.
         if let (Some(rho), Some(axes)) = (rotation, celestial_axes) {
             let (lng, lat) = (axes.longitude, axes.latitude);
             let (c, s) = (angle::cosd(rho), angle::sind(rho));
@@ -197,17 +186,14 @@ impl LinearMatrix {
         })
     }
 
-    /// The `PC` and `CDELT` of this matrix.
     pub(super) fn declared(&self) -> DeclaredMatrix {
         self.declared.clone()
     }
 
-    /// Scale row `i` by `axis_scales[i]` and factor.
-    ///
-    /// §8.2: `CRVAL`/`CDELT` are in `CUNITia` units, but the transforms run in degrees
-    /// (celestial) or the Table-25 default (spectral), so each axis's whole matrix row
-    /// carries its unit factor. The inverse is computed from the scaled matrix, so both
-    /// directions stay consistent.
+    /// Scale row `i` by `axis_scales[i]` and factor (§8.2). `CRVAL`/`CDELT` are in `CUNITia`
+    /// units but the transforms run in degrees (celestial) or the Table-25 default
+    /// (spectral), so each axis's whole matrix row carries its unit factor. The inverse is
+    /// computed from the scaled matrix, so both directions stay consistent.
     pub(super) fn scaled(
         mut self,
         axis_scales: &[f64],
@@ -235,8 +221,7 @@ impl LinearMatrix {
 }
 
 impl LinearTransform {
-    /// Write the intermediate world coordinate of the complete 1-based `pixel`
-    /// coordinate to `out`.
+    /// Write the intermediate world coordinate of the complete 1-based `pixel` to `out`.
     pub(super) fn intermediate(&self, pixel: &[f64], out: &mut [f64]) {
         debug_assert_eq!(out.len(), self.naxis);
         let offsets = self.offsets(pixel);
@@ -263,8 +248,7 @@ impl LinearTransform {
             .sum()
     }
 
-    /// The SIP-distorted offsets of `pixel`'s first two axes from `CRPIX`, when SIP
-    /// applies.
+    /// The SIP-distorted offsets of `pixel`'s first two axes from `CRPIX`, when SIP applies.
     pub(super) fn offsets(&self, pixel: &[f64]) -> Offsets {
         Offsets {
             distorted: self
@@ -278,9 +262,9 @@ impl LinearTransform {
         self.sip.as_ref()
     }
 
-    /// Replace the complete intermediate world coordinate in `coordinates` with its
-    /// 1-based pixel coordinate, the inverse of [`LinearTransform::intermediate`].
-    /// Errors when the SIP inverse does not converge.
+    /// Replace the complete intermediate world coordinate in `coordinates` with its 1-based
+    /// pixel coordinate, the inverse of [`LinearTransform::intermediate`]. Errors when the SIP
+    /// inverse does not converge.
     pub(super) fn pixel(&self, coordinates: &mut [f64]) -> Result<()> {
         self.factors.solve(coordinates);
         if let Some(sip) = &self.sip {
@@ -295,7 +279,6 @@ impl LinearTransform {
     }
 }
 
-/// What SIP makes of a pixel's offsets, from [`LinearTransform::offsets`].
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Offsets {
     distorted: Option<[f64; 2]>,
@@ -374,8 +357,6 @@ impl LuFactors {
 pub(crate) mod internals {
     use crate::world_coordinates::linear_transform::LinearTransform;
 
-    /// The resolved linear matrix, row-major, for tests that assert which of the
-    /// `CD`/`PC`/`CROTA` conventions a header resolved to.
     pub(crate) fn matrix(transform: &LinearTransform) -> &[f64] {
         &transform.matrix
     }

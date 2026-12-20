@@ -28,7 +28,6 @@ impl DescriptorWidth {
         }
     }
 
-    /// The bytes a descriptor takes.
     pub(crate) const fn bytes(self) -> usize {
         match self {
             Self::P => 8,

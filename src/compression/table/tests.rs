@@ -32,10 +32,9 @@ use crate::reader::FitsReader;
 use crate::reader::source::SliceSource;
 use num_complex::Complex;
 
-/// The gzip codec of a descriptor block.
 const GZIP: TileCodec = TileCodec::Gzip1 { level: 1 };
 
-/// What the writer writes of one table: its plain HDU and its container.
+/// One table as the writer writes it: its plain HDU and its container.
 #[derive(Debug)]
 struct Encoded {
     plain: table::internals::HduParts,
@@ -43,8 +42,8 @@ struct Encoded {
 }
 
 impl Encoded {
-    /// The header and data unit of `table` that `write_table` writes, and of its container
-    /// that `write_compressed_table` writes under `config`.
+    /// The HDU `write_table` writes for `table`, and the container `write_compressed_table`
+    /// writes under `config`.
     fn new(table: &Builder, config: &CompressionConfig) -> Self {
         let parts = |file: Written| {
             let mut reader = file.slice();
@@ -61,7 +60,6 @@ impl Encoded {
         }
     }
 
-    /// The container decompressed whole.
     fn restored(&self) -> table::internals::HduParts {
         let schema = Schema::parse_container(&self.container.header).unwrap();
         let container = Table::new(schema, self.container.data.clone()).unwrap();
@@ -69,17 +67,16 @@ impl Encoded {
     }
 }
 
-/// The codecs the writer takes for a table column: `NOCOMPRESS` aside, which cfitsio
-/// cannot read, the codecs §10.3.5 allows a table.
+/// The codecs the writer takes for a table column: §10.3.5's, less `NOCOMPRESS`, which cfitsio
+/// cannot read.
 const TABLE_CODECS: [Compression; 3] = [
     Compression::GZIP,
     Compression::GZIP_SHUFFLED,
     Compression::Rice,
 ];
 
-/// Each codec restores the data unit `write_table` writes, in one tile, in several, and in
-/// tiles of one row; the restored header keeps a keyword that only looks like a container's
-/// and drops the container's own.
+/// Each codec restores the data unit `write_table` writes, in one tile, several, and tiles of
+/// one row; the restored header keeps a keyword that only looks like a container's.
 #[test]
 fn table_compression_round_trips() {
     // A column of repeat 0 has cells of no bytes, beside the others.
@@ -123,9 +120,8 @@ fn table_compression_round_trips() {
     );
 }
 
-/// `comp_table_nocompress.fits` holds `ZCTYPn = 'NOCOMPRESS'` columns (§10.4, Table 36),
-/// fixed and variable-length: the reader restores such a table exactly, though the
-/// writer refuses them (cfitsio cannot read them).
+/// `comp_table_nocompress.fits` holds `ZCTYPn = 'NOCOMPRESS'` columns (§10.4, Table 36), fixed
+/// and variable-length: the reader restores it exactly, though the writer refuses them.
 #[test]
 fn reads_nocompress_table_columns() {
     let rows = 12;
@@ -160,8 +156,8 @@ fn reads_nocompress_table_columns() {
     assert_eq!(restored.data, plain);
 }
 
-/// Each column type takes the codec cfitsio reads for it: `GZIP_2` only on `I`, `J`,
-/// `K`, `E` and `D`, `RICE_1` only on `B`, `I` and `J`, and `GZIP_1` on the rest.
+/// Each column type takes the codec cfitsio reads for it: `GZIP_2` only on `I`, `J`, `K`, `E`
+/// and `D`, `RICE_1` only on `B`, `I` and `J`, `GZIP_1` on the rest.
 #[test]
 fn table_codecs_are_the_ones_cfitsio_reads() {
     let rows = 3;
@@ -228,10 +224,9 @@ fn table_codecs_are_the_ones_cfitsio_reads() {
 
 #[test]
 fn decodes_a_cfitsio_compressed_table() {
-    // `comp_table_cfitsio.fits` is cfitsio's `fpack -tableonly` of `comp_table_ref.fits`
-    // (500 rows, 6 fixed-width columns), with fpack's own mix of per-column codecs: GZIP_2
-    // (short/float/double), RICE_1 (int32), GZIP_1 (byte). Our output must be
-    // byte-identical to the original table.
+    // `comp_table_cfitsio.fits` is `fpack -tableonly` of `comp_table_ref.fits` (500 rows, 6
+    // fixed-width columns), with fpack's per-column codecs: GZIP_2 (short/float/double), RICE_1
+    // (int32), GZIP_1 (byte). Our output must be byte-identical to the original table.
     let restored = Fixture::CompTableCfitsio.stream().read_table(1).unwrap();
     let original = Fixture::CompTableRef.stream().read_table(1).unwrap();
 
@@ -251,9 +246,8 @@ fn decodes_a_cfitsio_compressed_table() {
     }
 }
 
-/// §10.3.1: a container keeps the table's `THEAP`, `CHECKSUM` and `DATASUM` as
-/// `ZTHEAP`, `ZHECKSUM` and `ZDATASUM`, as cfitsio writes them, and decompression gives
-/// them back under their own names, comments included, in place of the container's.
+/// §10.3.1: a container keeps the table's `THEAP`, `CHECKSUM` and `DATASUM` as `ZTHEAP`,
+/// `ZHECKSUM` and `ZDATASUM`, as cfitsio does; decompression restores them, comments included.
 #[test]
 fn table_decompression_restores_reserved_metadata_exactly() {
     let table = Builder::with_columns(
@@ -334,9 +328,9 @@ fn decodes_a_cfitsio_compressed_table_with_a_vla_column() {
     }
 }
 
-/// Each table codec restores the data unit `write_table` writes, its heap and every
-/// array descriptor included: `P` and `Q` arrays of `J` values, `PX` bit arrays, empty
-/// arrays, and a last tile shorter than the rest (600 rows in tiles of 127).
+/// Each table codec restores the data unit `write_table` writes, heap and descriptors included:
+/// `P` and `Q` arrays of `J`, `PX` bit arrays, empty arrays, and a shorter last tile (600 rows
+/// in tiles of 127).
 #[test]
 fn compressed_table_vla_round_trips_all_table_codecs() {
     let rows = 600;
@@ -441,8 +435,8 @@ fn compressed_table_decode_refuses_the_shared_malformed_pq_corpus() {
     }
 }
 
-/// 50 rows in tiles of 7, the last tile 1 row: the mixed fixed-width columns and a
-/// variable-length one, written plain and compressed, as the bytes of the two files.
+/// 50 rows in tiles of 7, the last tile 1 row: fixed-width columns and a variable-length one,
+/// written plain and compressed.
 fn tiled_pair() -> [Written; 2] {
     let rows = 50;
     let mut columns = mixed_columns(rows);
@@ -466,8 +460,7 @@ fn tiled_pair() -> [Written; 2] {
     [plain, compressed]
 }
 
-/// Every table read gives a compressed table as the table it restores: the same schema,
-/// and the same rows, columns and cells as the plain file, for ranges inside one tile,
+/// Every table read of a compressed table matches the plain file, for ranges inside one tile,
 /// across tiles, at the last partial tile, and empty.
 #[test]
 fn table_reads_give_a_compressed_table_as_the_table_it_restores() {
@@ -542,9 +535,8 @@ fn table_reads_give_a_compressed_table_as_the_table_it_restores() {
     );
 }
 
-/// A partial read decodes only the tiles its rows touch and the columns it selects: with
-/// the last tile's last column corrupt, a read that touches neither succeeds, and the
-/// reads that do fail.
+/// A partial read decodes only the tiles and columns it touches: with the last tile's last
+/// column corrupt, reads that touch neither succeed and the others fail.
 #[test]
 fn partial_read_decodes_only_the_tiles_and_columns_it_reads() {
     let [plain, mut compressed] = tiled_pair();
@@ -554,9 +546,8 @@ fn partial_read_decodes_only_the_tiles_and_columns_it_reads() {
         let hdu = &reader.hdus()[1];
         let tiled = hdu.tiled_table().unwrap().unwrap();
         let row_len = tiled.schema.row_len();
-        // Tiles of 7 rows: row 9 lies in tile 1, rows 7..14; row 49 is the last tile,
-        // alone; an empty range holds no tile. Each decode holds its rows and the arrays
-        // they reference alone: row r holds r % 5 `i32`s, so rows 7..14 hold
+        // Tiles of 7 rows: row 9 lies in tile 1, rows 7..14; row 49 is the last tile, alone; an
+        // empty range holds no tile. Row r holds r % 5 `i32`s, so rows 7..14 hold
         // 2 + 3 + 4 + 0 + 1 + 2 + 3 = 15 of them, 60 bytes; rows 0..21 hold 4 × 10 + 0,
         // 160 bytes; row 49 holds 4, 16 bytes.
         for (rows, first_row, row_count, heap_len) in [
@@ -674,8 +665,7 @@ fn partial_read_decodes_only_the_tiles_and_columns_it_reads() {
     }
 }
 
-/// A one-row container of one `1QB` descriptor for a table of `1K` rows, whose sizes each
-/// test sets.
+/// A one-row container of one `1QB` descriptor for a table of `1K` rows; each test sets sizes.
 fn one_row_container() -> (Header, Table) {
     let mut h = table_header(16, 1, &["1QB"]);
     h.set_internal("TTYPE1", "C1")
@@ -689,8 +679,8 @@ fn one_row_container() -> (Header, Table) {
     (h, table)
 }
 
-/// A table whose size passes `usize` is refused before the row buffer is allocated: 3·10¹⁸
-/// rows of 8 bytes, and a `ZFORMn` repeat of `usize::MAX`.
+/// A table whose size passes `usize` is refused before allocating: 3·10¹⁸ rows of 8 bytes, and
+/// a `ZFORMn` repeat of `usize::MAX`.
 #[test]
 fn uncompress_table_refuses_a_size_past_usize() {
     let (mut h, table) = one_row_container();
@@ -727,8 +717,7 @@ fn uncompress_table_refuses_rows_its_tiles_do_not_hold() {
     );
 }
 
-/// A negative size keyword is refused, and so is a zero `ZTILELEN`: where a zero count of
-/// the others is an empty table, a zero tile height has no tile count.
+/// A negative size keyword is refused, and so is a zero `ZTILELEN`, which has no tile count.
 #[test]
 fn uncompress_table_refuses_a_negative_size_or_zero_tile_height() {
     let (header, table) = one_row_container();
@@ -749,9 +738,9 @@ fn uncompress_table_refuses_a_negative_size_or_zero_tile_height() {
     }
 }
 
-/// §10.3.1: the copied `TDIMn` describes the uncompressed column, not the compressed
-/// container cell. A constant `100J` column shaped `(10,10)` compresses to far fewer than
-/// 100 elements, so the `TDIMn` check on read must not apply to it.
+/// §10.3.1: the copied `TDIMn` describes the uncompressed column, not the container cell. A
+/// constant `100J` column shaped `(10,10)` compresses to far fewer than 100 elements, so the
+/// `TDIMn` check on read must not apply to it.
 #[test]
 fn shaped_column_reads_back_from_a_compressed_table() {
     for compression in TABLE_CODECS {
@@ -779,9 +768,8 @@ fn shaped_column_reads_back_from_a_compressed_table() {
     }
 }
 
-/// A variable-length array is stored compressed when its codec shrinks it and as is
-/// otherwise — cfitsio's rule, which makes a stored length equal to the raw length the
-/// mark of a raw array. Pseudo-random bytes do not deflate; a run of zeros does.
+/// A variable-length array is stored compressed when its codec shrinks it and raw otherwise, as
+/// cfitsio does. Pseudo-random bytes do not deflate; a run of zeros does.
 #[test]
 fn variable_length_array_is_stored_compressed_only_when_it_shrinks() {
     let mut draws = SplitMix::new(1);
@@ -845,8 +833,8 @@ fn variable_length_array_is_stored_compressed_only_when_it_shrinks() {
     );
 }
 
-/// A declared `ZCTYPn` is honoured as written, so `RICE_1` on a 64-bit column —
-/// which no conforming writer emits — is refused rather than read as `GZIP_2`.
+/// A declared `ZCTYPn` is honoured as written: `RICE_1` on a 64-bit column, which no conforming
+/// writer emits, is refused rather than read as `GZIP_2`.
 #[test]
 fn declared_rice_codec_on_a_64_bit_column_is_refused() {
     let column = WriteColumn::scalar("BIG", ColumnData::I64(vec![1, 2, 3]));
@@ -881,8 +869,8 @@ fn declared_rice_codec_on_a_64_bit_column_is_refused() {
     );
 }
 
-/// 2⁵⁷ rows of 8 bytes in one tile do not overflow `usize`, but would abort an
-/// allocation: the decode reserves them fallibly and returns an error.
+/// 2⁵⁷ rows of 8 bytes in one tile fit `usize` but would abort an allocation; the decode
+/// reserves fallibly and returns an error.
 #[test]
 fn table_past_memory_is_refused_not_allocated() {
     let mut h = table_header(16, 1, &["1QB"]);

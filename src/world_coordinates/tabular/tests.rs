@@ -23,9 +23,9 @@ use crate::world_coordinates::tabular::{TableArray, TabularArrays, TabularTransf
 use std::iter;
 use std::panic;
 
-/// The multi-dimensional inverse halves a cell's box 31 times, so the pixel it gives lies
-/// within 2⁻³¹ of the box's width of the one it inverts: 2⁻³⁰ for the one cell of a grid
-/// of two nodes an axis, 2 pixels wide with the half-cell extrapolations.
+/// The multi-dimensional inverse halves a cell's box 31 times, so its pixel lies within
+/// 2⁻³¹ of the box's width of the one inverted: 2⁻³⁰ for the one cell of a two-node grid,
+/// 2 pixels wide with the half-cell extrapolations.
 const SEARCH: Tolerance = Tolerance::abs(1.0 / (1u64 << 30) as f64, "31 halvings of a 2-pixel box");
 
 fn affine_coordinates(dimensions: usize) -> Vec<f64> {
@@ -62,8 +62,8 @@ fn one_dimensional_tab_supports_nonmonotonic_coordinates_and_boundaries() {
         (3.5, 22.5),
         (4.5, 37.5),
     ];
-    // The transform takes the arrays alone: built from them with no table, it maps each
-    // case as the one the table gives.
+    // The transform takes the arrays alone: built from them without a table, it maps each
+    // case as the table's does.
     let descriptors = tabular::descriptors(&header, 1, Alternate::PRIMARY).unwrap();
     let arrays = TabularArrays {
         coordinates: TableArray {
@@ -90,9 +90,9 @@ fn one_dimensional_tab_supports_nonmonotonic_coordinates_and_boundaries() {
     );
 }
 
-/// The binary search of the monotonic runs returns the interval the plain scan does —
-/// the first in array order that holds the target — over arrays that turn, repeat a
-/// value and repeat an index value, at every node, between them and past both ends.
+/// The binary search of the monotonic runs returns the interval the plain scan does (the
+/// first in array order that holds the target) over arrays that turn, repeat a value or an
+/// index value, at every node, between them and past both ends.
 #[test]
 fn run_search_matches_the_first_interval_scan() {
     let scan = |coordinates: &[f64], index: Option<&[f64]>, target: f64| {
@@ -154,9 +154,9 @@ fn run_search_matches_the_first_interval_scan() {
     }
 }
 
-/// The inverse passes over each cell whose corners cannot hold the point, so its budget of
-/// 2²² work units, 16 for each cell of a two-axis table, does not run out at 2¹⁸ = 262 144
-/// cells: here a point in the last of 512 × 512.
+/// The inverse skips each cell whose corners cannot hold the point, so its budget of 2²²
+/// work units (16 per cell of a two-axis table) does not run out at 2¹⁸ = 262 144 cells:
+/// here a point in the last of 512 × 512.
 #[test]
 fn coupled_inverse_reaches_past_the_budget_of_every_cell() {
     const NODES: usize = 513;
@@ -409,8 +409,8 @@ fn missing_references_bad_shapes_and_nonmonotonic_indices_are_refused() {
         })
     );
 
-    // An EXTVER is a positive integer: zero is refused, a fraction is no integer, and
-    // 2⁶³, the first real past i64::MAX, is no EXTVER rather than a saturated one.
+    // An EXTVER is a positive integer: zero and a fraction are refused, and 2⁶³, the first
+    // real past i64::MAX, is no EXTVER rather than a saturated one.
     let refusal = |value: f64| {
         let mut header = tab_header(1);
         header.set_internal("PV1_1", value);
@@ -439,8 +439,7 @@ fn missing_references_bad_shapes_and_nonmonotonic_indices_are_refused() {
         } if name == "PV1_1" && value == "9223372036854776000"
     );
 
-    // A coupled table of seven axes is the most a transform takes; one of eight is
-    // refused at parse, so a point never needs more than its fixed arrays.
+    // Seven coupled axes are the most a transform takes; eight are refused at parse.
     let coupled = |axes: usize| {
         let values = vec![1.0; axes];
         let shape = format!("({axes}{})", ",1".repeat(axes));
@@ -486,11 +485,10 @@ fn one_element_index_vector_maps_onto_its_value() {
     assert_eq!(to_pixel(&wcs, &[42.0]).unwrap(), [0.0]);
 }
 
-/// The corner test is relative to the coordinates, so a wavelength axis in metres
-/// (cells of 1e-8 m) inverts as precisely as one in nanometres: an absolute 1e-10
-/// once snapped any target within a hundredth of a cell to a corner. The pixel is
-/// off the dyadic grid, so no sub-voxel corner hits it exactly; the inverse then
-/// bisects to [`SEARCH`].
+/// The corner test is relative to the coordinates, so a wavelength axis in metres (cells
+/// of 1e-8 m) inverts as precisely as one in nanometres: an absolute 1e-10 once snapped any
+/// target within a hundredth of a cell to a corner. The pixel is off the dyadic grid, so
+/// no sub-voxel corner hits it exactly and the inverse bisects to [`SEARCH`].
 #[test]
 fn tab_inverse_is_scale_free() {
     for scale in [1.0, 1e-9, 1e9] {

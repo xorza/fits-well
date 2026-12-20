@@ -85,9 +85,9 @@ fn axis_keys_match_table_22() {
             .vector_axis_key(TableAxisKeyword::Rotation, 3, 17)
             .is_none()
     );
-    // A family that has a spelling but a column too wide for a keyword: `TCTYP1000`
-    // and `3CTY1000A` are 9 bytes, so no card holds them and a read finds nothing,
-    // while the one error that names the type keyword still reports the name.
+    // A family with a spelling but a column too wide for a keyword: `TCTYP1000` and `3CTY1000A`
+    // are 9 bytes, so no card holds them and a read finds nothing, while the one error that
+    // names the type keyword still reports the name.
     assert!(
         primary
             .pixel_axis_key(TableAxisKeyword::Type, 1000)

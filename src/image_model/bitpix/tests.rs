@@ -59,8 +59,7 @@ fn view_of_swapped_words_equals_the_decode() {
     }
 }
 
-/// Equal byte lengths of two types reuse one scratch, which the reader's page-fault-free
-/// reads rely on: 4096 bytes are 2048 `i16` then 1024 `i32`.
+/// Equal byte lengths of two types reuse one scratch: 4096 bytes are 2048 `i16` then 1024 `i32`.
 #[test]
 fn swapped_words_of_equal_length_reuse_the_scratch() {
     let i16s = Data::I16((0..2048).collect());
@@ -77,8 +76,8 @@ fn swapped_words_of_equal_length_reuse_the_scratch() {
 }
 
 /// The one pass from the stored bytes and the pass over host-endian samples are two
-/// implementations of one map: they give the expected values, and agree bit for bit, in
-/// both planes. `BLANK = -2` maps to NaN for each integer type, never for a float one.
+/// implementations of one map: they give the expected values and agree bit for bit in both
+/// planes. `BLANK = -2` maps to NaN for each integer type, never a float one.
 #[test]
 fn stored_byte_pass_gives_the_physical_plane_of_the_sample_pass() {
     let scaling = Scaling {
@@ -130,9 +129,9 @@ fn stored_byte_pass_gives_the_physical_plane_of_the_sample_pass() {
     }
 }
 
-/// Cells of 1 sample, which take their own step, and of 3, 600 samples in each case, cross
-/// the blocks of 256 the gathered pass scales in: the values equal those of the cells
-/// scaled one at a time, bit for bit, in both planes.
+/// Cells of 1 sample, which take their own step, and of 3, 600 samples in each case, cross the
+/// blocks of 256 the gathered pass scales in: the values equal those of the cells scaled one
+/// at a time, bit for bit, in both planes.
 #[test]
 fn the_cells_pass_gives_the_cell_by_cell_physical_values() {
     let scaling = Scaling {

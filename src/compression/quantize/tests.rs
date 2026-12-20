@@ -219,10 +219,10 @@ fn reference_noise5(data: &[f64], width: usize, precision: Precision) -> Option<
                 differences5.push(five.abs());
             }
         }
-        // Each median runs over its own differences. cfitsio takes noise2's over the
-        // noise3 count (`quantize.c:1828`), which reads entries left from earlier rows
-        // when a run of three equal values drops a noise2 difference that noise3 keeps;
-        // on such rows a step can differ from fpack's.
+        // Each median runs over its own differences. cfitsio takes noise2's over the noise3
+        // count (`quantize.c:1828`), reading entries left from earlier rows when a run of
+        // three equal values drops a noise2 difference that noise3 keeps; on such rows a step
+        // can differ from fpack's.
         for (differences, medians) in [
             (&mut differences2, &mut medians2),
             (&mut differences3, &mut medians3),
@@ -247,8 +247,8 @@ fn reference_lower_median(v: &mut [f64]) -> f64 {
     *v.select_nth_unstable_by(k, f64::total_cmp).1
 }
 
-/// Proper median (average of the two middle values for an even count), matching
-/// cfitsio's final cross-row `qsort` median; 0 for no value.
+/// Proper median (mean of the two middle values for an even count), as cfitsio's final
+/// cross-row `qsort` median; 0 for no value.
 fn reference_proper_median(v: &mut [f64]) -> f64 {
     let n = v.len();
     if n == 0 {

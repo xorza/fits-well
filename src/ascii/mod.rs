@@ -39,8 +39,7 @@ pub enum AsciiColumnData {
 }
 
 impl AsciiColumnData {
-    /// Number of rows. An ASCII column is always scalar (§7.2), so this is both the
-    /// value count and the row count.
+    /// Number of rows, which is also the value count (an ASCII column is scalar, §7.2).
     pub const fn len(&self) -> usize {
         match self {
             Self::Text(values) => values.len(),
@@ -117,8 +116,8 @@ pub struct AsciiColumn {
 #[derive(Debug, Clone)]
 pub struct Ascii {
     schema: AsciiSchema,
-    /// The `row_count × row_len` field region, validated as ASCII on parse. Holding it as
-    /// a `str` makes a field read an infallible slice at a known char boundary.
+    /// The `row_count × row_len` field region, validated as ASCII on parse so a field read is
+    /// an infallible slice.
     rows: String,
 }
 
@@ -133,7 +132,7 @@ pub struct AsciiSchema {
 }
 
 impl AsciiSchema {
-    /// Parse the complete ASCII-table schema from its header, without its data unit.
+    /// Parse the schema from the header alone.
     pub fn parse(header: &Header) -> Result<Self> {
         let TableShape {
             row_len,
@@ -194,15 +193,13 @@ impl AsciiSchema {
         self.row_len
     }
 
-    /// The index of the first column whose `TTYPEn` matches `name`, compared
-    /// case-insensitively per §7.2.2.
+    /// The index of the first column whose `TTYPEn` matches `name`, case-insensitively (§7.2.2).
     pub fn column_index(&self, name: &str) -> Result<Option<usize>> {
         column::index_of(&self.columns, name)
     }
 }
 
 impl Ascii {
-    /// The table's structure: its row count, row width and validated columns.
     pub const fn schema(&self) -> &AsciiSchema {
         &self.schema
     }
@@ -210,8 +207,8 @@ impl Ascii {
     /// The table `schema` describes, over its data unit `data`. Errors when the data
     /// ends before the rows do, and when the rows are not ASCII text.
     pub(crate) fn new(schema: AsciiSchema, data: Vec<u8>) -> Result<Self> {
-        // Untrusted axes: the `usize` product can overflow on a 32-bit target, which
-        // `HduKind::data_bytes`' u64 math does not catch.
+        // Untrusted axes: the `usize` product can overflow on 32-bit, past `HduKind::data_bytes`'
+        // u64 math.
         let total = schema
             .row_count
             .checked_mul(schema.row_len)
@@ -219,9 +216,8 @@ impl Ascii {
         if data.len() < total {
             return Err(FitsError::UnexpectedEof);
         }
-        // §7.2: the data unit is ASCII text. Checked once here, every later field read is a
-        // plain slice at a character boundary, and a corrupt byte fails the load, not the
-        // read of whichever column holds it.
+        // §7.2: the data unit is ASCII text. Checked once so field reads are plain slices and a
+        // corrupt byte fails the load.
         let mut data = data;
         data.truncate(total);
         if !data.is_ascii() {
@@ -235,10 +231,8 @@ impl Ascii {
         })
     }
 
-    /// A reader handle for the column `column` selects, by index or `TTYPEn` name.
-    /// Errors with
-    /// [`FitsError::IndexOutOfBounds`] for an index past the last column, and with
-    /// [`FitsError::ColumnNotFound`] for a name no column carries.
+    /// A reader for the column `column` selects, by index or `TTYPEn` name. Errors with
+    /// [`FitsError::IndexOutOfBounds`] or [`FitsError::ColumnNotFound`].
     pub fn column<'n>(
         &self,
         column: impl Into<ColumnSelector<'n>>,
@@ -247,9 +241,8 @@ impl Ascii {
         Ok(AsciiColumnReader { table: self, index })
     }
 
-    /// The complete fixed-width text of column `col` in row `r`. Infallible: `new`
-    /// validated the field region as ASCII, so every `TBCOLn` offset is a character
-    /// boundary.
+    /// The fixed-width text of column `col` in row `r`. Infallible: `new` validated the field
+    /// region as ASCII.
     fn field(&self, col: &AsciiColumn, r: usize) -> &str {
         let start = r * self.schema.row_len + col.byte_offset;
         &self.rows[start..start + col.tform.width()]
@@ -265,15 +258,14 @@ pub struct AsciiColumnReader<'a> {
 }
 
 impl<'a> AsciiColumnReader<'a> {
-    /// The column's [`AsciiColumn`] descriptor.
     pub fn descriptor(&self) -> &'a AsciiColumn {
         &self.table.schema.columns[self.index]
     }
 
-    /// Decode the stored fields into `out` as typed [`AsciiColumnData`], whose buffers it
-    /// reuses when `out` holds this column's kind. A blank numeric field decodes to
-    /// `Some(0)` (§7.2.5), while a field equal to `TNULLn` decodes to `None`. A non-blank,
-    /// non-null unparseable field errors, and leaves `out` an empty column of this kind.
+    /// Decode the stored fields into `out` as typed [`AsciiColumnData`], reusing its buffers when
+    /// it holds this column's kind. A blank numeric field is `Some(0)` (§7.2.5), a field equal to
+    /// `TNULLn` is `None`. An unparseable field errors and leaves `out` an empty column of this
+    /// kind.
     pub fn raw_into(&self, out: &mut AsciiColumnData) -> Result<()> {
         let table = self.table;
         let col = self.descriptor();
@@ -475,14 +467,13 @@ impl Named for AsciiColumn {
     }
 }
 
-/// Parse a Fortran `Fw.d`/`Ew.d`/`Dw.d` field. A field whose mantissa has no decimal
-/// point takes the implied one, `decimals` digits from the right, with or without an
-/// exponent (§7.2.5; design.md, "An ASCII real field with no point takes its implied
-/// point"), as cfitsio's `fffstrr8` reads it: `1E5` in `E10.2` is 1000.
+/// Parse a Fortran `Fw.d`/`Ew.d`/`Dw.d` field. A mantissa with no decimal point takes the
+/// implied one, `decimals` digits from the right, with or without an exponent (§7.2.5;
+/// design.md, "An ASCII real field with no point takes its implied point"), as cfitsio's
+/// `fffstrr8` reads it: `1E5` in `E10.2` is 1000.
 ///
-/// Mantissa and exponent are joined into one decimal literal and parsed once, so the
-/// value is the f64 nearest the decimal the field spells — what strtod gives cfitsio —
-/// rather than a parsed mantissa times a rounded power of ten.
+/// Mantissa and exponent are joined into one decimal literal and parsed once, giving the f64
+/// nearest the decimal the field spells, as strtod does for cfitsio.
 fn parse_ascii_float(field: &str, decimals: usize) -> Option<f64> {
     // A field with a point that parses as a Rust literal has the point in its mantissa
     // and an `E` exponent, or none, so it names the decimal the rebuilt text would: the
@@ -567,7 +558,6 @@ pub(crate) mod internals {
     use crate::internals::cards;
 
     impl Ascii {
-        /// The table `header` describes, over its data unit `data`.
         pub(crate) fn from_data(header: &Header, data: Vec<u8>) -> Result<Self> {
             Self::new(AsciiSchema::parse(header)?, data)
         }

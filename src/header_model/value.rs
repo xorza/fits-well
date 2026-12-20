@@ -7,11 +7,8 @@ use crate::fits_error::Result;
 use crate::fits_error::{FitsError, NumericTarget};
 use crate::header_model::defect::Defect;
 
-/// A signed decimal FITS integer (§4.2.3).
-///
-/// FITS does not limit integer-keyword range. Values within `i64` use an
-/// allocation-free representation; larger parsed values retain their normalized
-/// decimal digits exactly.
+/// A signed decimal FITS integer (§4.2.3), of unbounded range. Values within `i64` are
+/// allocation-free; larger parsed values keep their normalized decimal digits.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FitsInteger {
     repr: IntegerRepr,
@@ -83,9 +80,8 @@ impl fmt::Display for FitsInteger {
 impl FromStr for FitsInteger {
     type Err = FitsError;
 
-    /// The integer a decimal string spells, as a header value holds one: a sign, then
-    /// digits, of any length, blanks around it trimmed. Errors with
-    /// [`FitsError::InvalidValue`] for any other text.
+    /// The integer a decimal string spells: a sign, then digits of any length, blanks around
+    /// it trimmed. [`FitsError::InvalidValue`] for any other text.
     fn from_str(text: &str) -> Result<Self> {
         Self::parse(text.trim()).ok_or(FitsError::InvalidValue {
             name: None,
@@ -135,8 +131,8 @@ impl TryFrom<&FitsInteger> for i64 {
     }
 }
 
-/// Widths that may not fit `i64` and fall back to the decimal representation. `i32`, `u32`,
-/// `u16` and `i64` are written out below: their `i64::try_from` cannot fail.
+/// Widths that may not fit `i64` and fall back to the decimal form. `i32`, `u32`, `u16` and
+/// `i64` are written out below: their `i64::try_from` cannot fail.
 macro_rules! impl_integer_from {
     ($($type:ty),+ $(,)?) => {
         $(
@@ -185,27 +181,20 @@ impl From<u16> for FitsInteger {
 
 impl_integer_from!(i128, u64, u128, usize);
 
-/// Narrow a `usize` count to the `i64` a FITS integer card holds. Counts derived
-/// from geometry (row widths, heap lengths, axis lengths) are `usize` internally but
-/// must fit a header value; an absurd one becomes [`FitsError::DataUnitOverflow`]
-/// rather than wrapping into a plausible-looking card.
+/// Narrow a `usize` count to the `i64` a FITS integer card holds. An absurd one becomes
+/// [`FitsError::DataUnitOverflow`] rather than wrapping.
 pub(crate) fn fits_i64(value: usize) -> Result<i64> {
     i64::try_from(value).map_err(|_| FitsError::DataUnitOverflow)
 }
 
-/// The typed value of a valued keyword record (§4.2).
-///
-/// A quoted empty string is [`Value::Text`] (§4.2.1), whereas a blank value field with no
-/// quotes is [`Value::Undefined`].
+/// The typed value of a valued keyword record (§4.2). A quoted empty string is
+/// [`Value::Text`] (§4.2.1); a blank value field with no quotes is [`Value::Undefined`].
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
-    /// `T` or `F`.
     Logical(bool),
-    /// A signed decimal integer with the unbounded range allowed by FITS.
     Integer(FitsInteger),
     Real(f64),
-    /// A character string, already unescaped (`''` → `'`) with insignificant
-    /// trailing spaces removed.
+    /// A character string, unescaped, with insignificant trailing spaces removed.
     Text(String),
     ComplexInteger {
         re: FitsInteger,
@@ -215,7 +204,6 @@ pub enum Value {
         re: f64,
         im: f64,
     },
-    /// A value indicator was present but the field was blank.
     Undefined,
 }
 
@@ -227,18 +215,17 @@ impl Value {
         }
     }
 
-    /// Convert an integer-valued keyword to `i64`.
-    ///
-    /// Returns `Ok(None)` for a different value type or a non-integral real.
+    /// Convert an integer-valued keyword to `i64`; `Ok(None)` for a different value type or a
+    /// non-integral real.
     ///
     /// # Errors
     ///
-    /// Returns [`FitsError::IntegerOutOfRange`] when the exact integer lies outside
-    /// `i64`, including an integral [`Value::Real`] outside that range.
+    /// [`FitsError::IntegerOutOfRange`] when the exact integer, or an integral
+    /// [`Value::Real`], lies outside `i64`.
     pub fn as_integer(&self) -> Result<Option<i64>> {
         match self {
             Self::Integer(i) => Ok(Some(i64::try_from(i)?)),
-            // A mandatory-integer keyword in real form (`NAXIS = 2.0`) is accepted, as reporting
+            // A mandatory-integer keyword in real form (`NAXIS = 2.0`) is accepted, as calling
             // it absent would mis-size the data unit; outside `i64` it is refused, not saturated.
             Self::Real(r) if r.fract() == 0.0 => {
                 const I64_MIN_F64: f64 = i64::MIN as f64;
@@ -261,8 +248,7 @@ impl Value {
     ///
     /// # Errors
     ///
-    /// Returns [`FitsError::IntegerOutOfRange`] if the exact integer is too large
-    /// for a finite `f64`.
+    /// [`FitsError::IntegerOutOfRange`] if the exact integer is too large for a finite `f64`.
     pub fn as_real(&self) -> Result<Option<f64>> {
         match self {
             Self::Real(r) => Ok(Some(*r)),
@@ -271,13 +257,11 @@ impl Value {
         }
     }
 
-    /// The value as a complex `f64` pair, converting the parts of an exact
-    /// [`Value::ComplexInteger`] to reals.
+    /// The value as a complex `f64` pair, converting an exact [`Value::ComplexInteger`].
     ///
     /// # Errors
     ///
-    /// Returns [`FitsError::IntegerOutOfRange`] if an exact integer part is too large
-    /// for a finite `f64`.
+    /// [`FitsError::IntegerOutOfRange`] if an exact integer part is too large for a finite `f64`.
     pub fn as_complex(&self) -> Result<Option<Complex<f64>>> {
         match self {
             Self::ComplexReal { re, im } => Ok(Some(Complex::new(*re, *im))),
@@ -318,7 +302,6 @@ macro_rules! impl_value_from_integer {
     };
 }
 
-// Every width `FitsInteger` accepts, wrapped identically.
 impl_value_from_integer!(i32, i64, i128, u16, u32, u64, u128, usize);
 
 impl From<f64> for Value {
@@ -333,8 +316,8 @@ impl From<f32> for Value {
     }
 }
 
-/// A text value as a record holds it (§4.2.1.1): trailing blanks are not significant,
-/// but a string of blanks keeps one, which tells it from the null string.
+/// A text value as a record holds it (§4.2.1.1): trailing blanks are insignificant, but a
+/// string of blanks keeps one, which tells it from the null string.
 impl From<&str> for Value {
     fn from(s: &str) -> Self {
         Self::from(s.to_string())

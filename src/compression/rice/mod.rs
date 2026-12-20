@@ -5,13 +5,11 @@ use crate::fits_error::CompressedDataDefect;
 use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 
-/// The block size fits-well writes (§10.4.1 Table 37's default), in `ZVAL1` and in
-/// every stream.
+/// The block size fits-well writes (§10.4.1 Table 37's default).
 pub(super) const BLOCKSIZE: usize = 32;
 
-/// The split-field width and the escape value of a pixel width (cfitsio
-/// `fits_rcomp`): `fsbits` bits hold `fs + 1`, and `fs = fsmax` marks a block of
-/// uncompressed differences.
+/// The split-field width and escape value of a pixel width (cfitsio `fits_rcomp`): `fsbits`
+/// bits hold `fs + 1`, and `fs = fsmax` marks a block of uncompressed differences.
 const fn split_field(bytepix: IntBitpix) -> SplitField {
     match bytepix {
         IntBitpix::U8 => SplitField { bits: 3, max: 6 },
@@ -35,9 +33,8 @@ pub(super) struct Codec {
 }
 
 impl Codec {
-    /// Decode a tile of `count` integer values into `out` (cleared first; a reused
-    /// buffer, so steady-state decode allocates nothing).
-    // Out of `TileCodec::decode_ints`, so a change to another codec's arm cannot move this
+    /// Decodes a tile of `count` integers into `out`, cleared first.
+    // Not inlined into `TileCodec::decode_ints`, so a change to another arm cannot move this
     // loop: inlined, it ran 10 % slower after the gzip arm changed.
     #[inline(never)]
     pub(super) fn decode(self, bytes: &[u8], count: usize, out: &mut Vec<i64>) -> Result<()> {
@@ -106,9 +103,8 @@ impl Codec {
         Ok(())
     }
 
-    /// Encode `values` as a tile (a port of cfitsio's `fits_rcomp`), and lend the stream
-    /// from `scratch`. Differences are taken modulo the pixel width so the stream
-    /// round-trips through [`Self::decode`].
+    /// Encodes `values` as a tile (a port of cfitsio's `fits_rcomp`), lending the stream.
+    /// Differences are taken modulo the pixel width so [`Self::decode`] round-trips it.
     pub(super) fn encode<'s>(self, values: &[i64], scratch: &'s mut RiceScratch) -> &'s [u8] {
         let Self { blocksize, bytepix } = self;
         let RiceScratch { diffs, stream: out } = scratch;
@@ -124,8 +120,7 @@ impl Codec {
             (1u64 << nbits) - 1
         };
         let mut bo = BitOutput::new(out);
-        // Rice output is at most a few bytes per pixel; reserve a pixel's worth up front
-        // so the bitstream rarely reallocates mid-tile.
+        // Reserve a byte per pixel so the stream rarely reallocates mid-tile.
         bo.out.reserve(values.len());
         let first = values.first().copied().unwrap_or(0).cast_unsigned() & mask;
         bo.output_nbits(first, nbits);
@@ -181,13 +176,12 @@ impl Codec {
     }
 }
 
-/// Interpret the low `nbits` of `v` as a two's-complement signed value.
+/// The low `nbits` of `v` as a two's-complement value.
 const fn sign_extend(v: u64, nbits: u32) -> i64 {
     let shift = 64 - nbits;
     (v << shift).cast_signed() >> shift
 }
 
-/// The buffers a Rice encode reuses: the block's differences and the stream.
 #[derive(Debug, Default)]
 pub(super) struct RiceScratch {
     diffs: Vec<u64>,
@@ -216,8 +210,8 @@ fn mean_less_one(pixelsum: u128, block: usize) -> u128 {
     }
 }
 
-/// A MSB-first bit writer: the pending bits sit at the top of `acc`, fewer than 32 of them
-/// between calls, and leave 32 at a time.
+/// A MSB-first bit writer: pending bits sit at the top of `acc`, fewer than 32 between
+/// calls, and leave 32 at a time.
 #[derive(Debug)]
 struct BitOutput<'a> {
     out: &'a mut Vec<u8>,
@@ -234,7 +228,6 @@ impl<'a> BitOutput<'a> {
         }
     }
 
-    /// Append the low `n` bits of `bits` (`n ≤ 64`), most significant first.
     fn output_nbits(&mut self, bits: u64, n: u32) {
         if n > 32 {
             self.put((bits >> 32) & low_bits(n - 32), n - 32);
@@ -244,7 +237,6 @@ impl<'a> BitOutput<'a> {
         }
     }
 
-    /// Append `bits`, which hold `n ≤ 32` bits.
     #[inline]
     fn put(&mut self, bits: u64, n: u32) {
         debug_assert!(n <= 32 && self.pending < 32 && bits >> n == 0);
@@ -269,8 +261,8 @@ impl<'a> BitOutput<'a> {
         }
     }
 
-    /// Output one Rice-coded value: `top = v >> fs` zero bits, a 1, then the low
-    /// `fs` bits of `v`, in one put where they fit 32 bits.
+    /// Writes `v >> fs` zero bits, a 1, then the low `fs` bits of `v`, in one put where
+    /// they fit 32 bits.
     fn output_rice_value(&mut self, v: u64, fs: u32, fsmask: u64) {
         let top = v >> fs;
         if top + 1 + u64::from(fs) <= 32 {
@@ -282,21 +274,18 @@ impl<'a> BitOutput<'a> {
         self.output_nbits(v & fsmask, fs);
     }
 
-    /// Flush the last bits, the partial byte's unused low bits zero.
     fn finish(self) {
         let bytes = self.pending.div_ceil(8) as usize;
         self.out.extend_from_slice(&self.acc.to_be_bytes()[..bytes]);
     }
 }
 
-/// The low `n ≤ 64` bits set.
 const fn low_bits(n: u32) -> u64 {
     if n == 64 { u64::MAX } else { (1 << n) - 1 }
 }
 
-/// A MSB-first bit reader over a compressed byte stream. The next bit is the top bit of
-/// `acc`, which holds `nbits` of them; the bits below are zeros or the stream's next bits,
-/// which the next refill writes again.
+/// A MSB-first bit reader. The next bit is the top bit of `acc`, which holds `nbits`; the
+/// bits below are zeros or the stream's next bits, which the next refill writes again.
 #[derive(Debug)]
 struct BitReader<'a> {
     bytes: &'a [u8],
@@ -316,8 +305,8 @@ impl<'a> BitReader<'a> {
         }
     }
 
-    /// Top up the accumulator to at least 56 bits, or to every bit the stream has left:
-    /// one unaligned load where 8 bytes remain, as Fabian Giesen's "variant 4" refill.
+    /// Tops up to at least 56 bits, or every bit left: one unaligned load where 8 bytes
+    /// remain, as Fabian Giesen's "variant 4" refill.
     #[inline]
     fn refill(&mut self) {
         debug_assert!(self.nbits < 64, "a refill below a full accumulator");
@@ -338,7 +327,6 @@ impl<'a> BitReader<'a> {
         }
     }
 
-    /// Read `n` bits (MSB-first, `n ≤ 64`).
     #[inline]
     fn read(&mut self, n: u32) -> Result<u64> {
         if n <= 56 {
@@ -348,7 +336,7 @@ impl<'a> BitReader<'a> {
         }
     }
 
-    /// Read `n ≤ 56` bits, which one refill holds. `(acc >> 1) >> (63 − n)` is the top `n`
+    /// Reads `n ≤ 56` bits, which one refill holds. `(acc >> 1) >> (63 − n)` is the top `n`
     /// bits, 0 for `n = 0`, with no shift by 64.
     #[inline]
     fn read_short(&mut self, n: u32) -> Result<u64> {
@@ -364,7 +352,7 @@ impl<'a> BitReader<'a> {
         Ok(value)
     }
 
-    /// Read `n` bits past 56, as two reads; past 64, the stream is malformed.
+    /// Reads `n > 56` bits as two reads; past 64 the stream is malformed.
     #[cold]
     #[inline(never)]
     fn read_wide(&mut self, n: u32) -> Result<u64> {
@@ -375,8 +363,8 @@ impl<'a> BitReader<'a> {
         Ok((high << 32) | self.read_short(32)?)
     }
 
-    /// Count and consume leading zero bits up to (and including) the next 1, a whole
-    /// accumulator at a time: the unary quotient decode is the hot path of Rice decode.
+    /// Counts and consumes leading zero bits through the next 1, an accumulator at a time;
+    /// the unary quotient decode is Rice's hot path.
     fn read_zeros(&mut self) -> Result<u64> {
         let mut z = 0u64;
         loop {
@@ -392,8 +380,7 @@ impl<'a> BitReader<'a> {
                 self.nbits -= run + 1;
                 return Ok(z + u64::from(run));
             }
-            // Every valid bit is zero: drop them, and the bits past them, which the next
-            // refill loads again from `pos`.
+            // Every valid bit is zero: drop them; the next refill reloads the rest from `pos`.
             z += u64::from(self.nbits);
             self.acc = 0;
             self.nbits = 0;

@@ -112,8 +112,7 @@ mod tests {
     use crate::keyword::Keyword;
     use std::assert_matches;
 
-    /// A string names a keyword, or a `HIERARCH` record after the prefix and a blank;
-    /// each prints back as it parsed.
+    /// A string names a keyword, or a `HIERARCH` record after the prefix and a blank.
     #[test]
     fn string_names_a_keyword_or_a_hierarch_record() {
         let exptime: RecordName = "EXPTIME".parse().unwrap();

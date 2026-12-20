@@ -20,24 +20,20 @@ pub enum SpectralReferenceFrame {
     LocalGroup,
     CmbDipole,
     Source,
-    /// A system Table 27 does not list, as the header names it, blanks trimmed: the
-    /// spectral axis reads as it would in one it lists.
+    /// A system Table 27 does not list, as the header names it, blanks trimmed.
     Other(String),
 }
 
 /// Resolved reference-frame and rest-value metadata for a spectral WCS axis.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpectralFrame {
-    /// `SPECSYSa`; `None` when the coordinate frame was not declared.
     pub coordinate: Option<SpectralReferenceFrame>,
-    /// `SSYSOBSa`, including its `TOPOCENT` default.
     pub observer: SpectralReferenceFrame,
     /// `RESTFRQa` and `RESTWAVa`, each finite and positive when given.
     pub rest: SpectralRest,
 }
 
 impl SpectralReferenceFrame {
-    /// The code that names this frame, as `SPECSYSa` and `SSYSOBSa` hold it.
     pub(crate) fn code(&self) -> &str {
         match self {
             Self::Topocentric => "TOPOCENT",
@@ -72,8 +68,7 @@ impl SpectralReferenceFrame {
 }
 
 impl SpectralFrame {
-    /// Resolve `SPECSYSa`/`SSYSOBSa` and the `RESTFRQa`/`RESTWAVa` rest values from
-    /// an image header.
+    /// Resolve `SPECSYSa`/`SSYSOBSa` and the `RESTFRQa`/`RESTWAVa` rest values from a header.
     pub(super) fn from_header(header: &Header, alt: Alternate) -> Result<Self> {
         let rest = Self::rest(header, alt)?;
         let coordinate = header_read::text(header, Keyword::fitting(format_args!("SPECSYS{alt}")))?

@@ -1,6 +1,5 @@
-//! The zenithal projections with no parameters of a perspective, `TAN`, `ARC`, `STG`,
-//! `ZEA`, `ZPN` and `AIR` (CG 2002 §5.1): radial in the colatitude ζ about the native
-//! pole.
+//! The zenithal projections with no perspective parameters, `TAN`, `ARC`, `STG`, `ZEA`, `ZPN`
+//! and `AIR` (CG 2002 §5.1): radial in the colatitude ζ about the native pole.
 
 use crate::libm_ext::Libm;
 use std::f64::consts::PI;
@@ -13,7 +12,6 @@ use crate::world_coordinates::projection::{
     Bracket, NewtonEvaluation, ProjectedCoordinate, Projection, solve_newton,
 };
 
-/// A zenithal projection's kernel, with its constants.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Zenithal {
     Tan,
@@ -31,16 +29,14 @@ pub(super) struct Zpn {
     pub(super) branch: ZpnBranch,
 }
 
-/// The branch of a ZPN polynomial `R(ζ) = Σ Pₘ ζᵐ` that the projection uses: from the
-/// native pole out to the first point where `R′` vanishes, past which the radius folds
-/// back and two colatitudes share a radius (wcslib `zpnset`).
+/// The branch of a ZPN polynomial that the projection uses: from the native pole out to the
+/// first point where `R′` vanishes, past which the radius folds back and two colatitudes share
+/// a radius (wcslib `zpnset`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct ZpnBranch {
-    /// The highest non-zero coefficient's index.
     degree: usize,
     /// The colatitude (rad) where the branch ends: the first zero of `R′`, or π.
     zeta_max: f64,
-    /// `R(zeta_max)`, the largest radius the branch reaches.
     radius_max: f64,
 }
 
@@ -57,10 +53,9 @@ pub(super) struct ZpnEvaluation {
 }
 
 impl Zenithal {
-    /// Project a native point: refused beyond its image, TAN past the equator, which
-    /// diverges; STG at the antipode of its pole, which it sends to infinity; ZPN past
-    /// its inflection; AIR at its antipode. tan ζ = cos θ / sin θ and
-    /// tan(ζ/2) = cos θ / (1 + sin θ).
+    /// Project a native point: refused beyond its image (TAN past the equator, STG at the
+    /// antipode of its pole, ZPN past its inflection, AIR at its antipode). tan ζ = cos θ /
+    /// sin θ and tan(ζ/2) = cos θ / (1 + sin θ).
     pub(super) fn project(
         self,
         projection: Projection,
@@ -93,7 +88,6 @@ impl Zenithal {
         projection.projected_coordinate(r * p.libm_sin(), -r * p.libm_cos())
     }
 
-    /// Deproject `(x, y)` (deg): the colatitude ζ (rad) from the radius, per projection.
     pub(super) fn deproject(
         self,
         projection: Projection,
@@ -128,7 +122,6 @@ impl Zenithal {
 }
 
 impl Zpn {
-    /// Evaluate `Σ Pₘ ζᵐ` and its derivative together with extended Horner.
     pub(super) fn evaluate(&self, zeta: f64) -> ZpnEvaluation {
         evaluate_polynomial(zeta, &self.coefficients)
     }
@@ -202,8 +195,8 @@ impl ZpnBranch {
         radius_max: f64::INFINITY,
     };
 
-    /// The branch of `pv`, or `None` when the polynomial is zero, or of degree two or more
-    /// with `P₁ ≤ 0` — falling from the pole, so no branch exists.
+    /// The branch of `pv`, or `None` when the polynomial is zero, or of degree two or more with
+    /// `P₁ ≤ 0`, falling from the pole.
     pub(super) fn new(pv: &[f64; 21]) -> Option<Self> {
         let degree = pv.iter().rposition(|&coefficient| coefficient != 0.0)?;
         if degree < 2 {
@@ -216,9 +209,8 @@ impl ZpnBranch {
         if pv[1] <= 0.0 {
             return None;
         }
-        // The first sign change of R′ on a one-degree grid, then bisected to the
-        // precision of the colatitude itself; no change within 180° leaves the whole
-        // sphere on the branch.
+        // The first sign change of R′ on a one-degree grid, then bisected to the precision of
+        // the colatitude itself; no change within 180° leaves the whole sphere on the branch.
         let derivative = |zeta: f64| evaluate_polynomial(zeta, pv).derivative;
         let zeta_max = (1..=180)
             .map(|degree| f64::from(degree) * D2R)
@@ -300,7 +292,6 @@ impl Air {
     }
 }
 
-/// Evaluate `Σ Pₘ ζᵐ` of `pv` and its derivative together with extended Horner.
 pub(super) fn evaluate_polynomial(zeta: f64, pv: &[f64; 21]) -> ZpnEvaluation {
     let mut value = pv[20];
     let mut derivative = 0.0;

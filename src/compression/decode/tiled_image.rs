@@ -28,19 +28,16 @@ use crate::image_model::bitpix::Bitpix;
 use crate::image_model::physical_sample::PhysicalSample;
 use crate::image_model::{shape_product, validate_image_region};
 
-/// The image a tiled-compression `BINTABLE` encodes, with what its header says of the
-/// codec, the tiles, the nulls and the quantization — everything a decode needs from the
-/// header, resolved once for every decode, so a bad keyword fails here rather than at a
-/// read.
+/// The image a tiled-compression `BINTABLE` encodes, with the codec, tiles, nulls and
+/// quantization its header gives, resolved once so a bad keyword fails here, not at a read.
 #[derive(Debug)]
 pub(crate) struct TiledImage<'a> {
     pub(super) image: &'a ImageGeometry,
-    /// The image's grid of `ZTILEn` tiles.
     pub(super) geometry: TileGeometry,
     pub(super) decoder: TileDecoder,
-    /// `ZMASKCMP`, the codec of the null-pixel mask.
+    /// `ZMASKCMP`.
     pub(super) mask_codec: Option<TileCodec>,
-    /// The `ZBLANK` keyword: the value every tile stores its nulls as.
+    /// `ZBLANK`: the value every tile stores its nulls as.
     pub(super) zblank: Option<i64>,
     /// `Some` exactly for a float image.
     pub(super) float: Option<FloatKeywords<'a>>,
@@ -78,17 +75,15 @@ impl<'a> TiledImage<'a> {
         })
     }
 
-    /// The heap bytes the image's description takes.
     pub(crate) const fn heap_bytes(&self) -> usize {
         self.geometry.heap_bytes()
     }
 
-    /// The `ZTILEn` tile extents, one per image axis.
     pub(crate) fn tiles(&self) -> &[usize] {
         self.geometry.tiles()
     }
 
-    /// The tiles `ranges`, a valid section of the image, intersects.
+    /// The number of tiles the valid section `ranges` intersects.
     pub(crate) fn tile_count(&self, ranges: &[Range<usize>]) -> Result<usize> {
         if ranges.iter().any(Range::is_empty) || ranges.is_empty() {
             return Ok(0);
@@ -102,10 +97,9 @@ impl<'a> TiledImage<'a> {
             .ok_or(FitsError::DataUnitOverflow)
     }
 
-    /// Validate `ranges` against the image, and write the shape they select to `shape`
-    /// and the table rows of the tiles they intersect to `rows`, fastest axis first,
-    /// walking them with `coordinates`. Each buffer grows to what this selection holds,
-    /// no room past it.
+    /// Validates `ranges` against the image and writes the shape they select to `shape` and
+    /// the table rows of the tiles they intersect to `rows`, fastest axis first, walking
+    /// them with `coordinates`. Each buffer grows to exactly this selection.
     pub(crate) fn select(
         &self,
         ranges: &[Range<usize>],
@@ -154,9 +148,8 @@ impl<'a> TiledImage<'a> {
         Ok(())
     }
 
-    /// Decode the tiles of `section`, or of the whole image for `None`, from their
-    /// container `table`, whose rows `index` holds, into `out`, which holds the section's
-    /// samples or the image's.
+    /// Decodes the tiles of `section`, or of the whole image for `None`, from `table` into
+    /// `out`.
     pub(crate) fn decode_into(
         &self,
         table: TableView<'_>,
@@ -174,9 +167,8 @@ impl<'a> TiledImage<'a> {
         out.decode(&self.plan(table, index)?, section)
     }
 
-    /// Append the physical values of `section`, or of the whole image for `None`, to
-    /// `out`, each tile converted as it is decoded from its container `table`, whose rows
-    /// `index` holds: no plane of stored samples is held.
+    /// Appends the physical values of `section`, or of the whole image for `None`, to `out`,
+    /// each tile converted as it is decoded, so no plane of stored samples is held.
     pub(crate) fn physical_into<O: PhysicalSample>(
         &self,
         table: TableView<'_>,
@@ -214,8 +206,8 @@ impl<'a> TiledImage<'a> {
         decoded
     }
 
-    /// The most a decode holds: of `count` tiles a section touches, or of the whole image
-    /// for `None`. The container's `index` gives its columns; no cell is read.
+    /// The most a decode holds, for `count` tiles a section touches or the whole image for
+    /// `None`. No cell is read.
     pub(crate) fn decode_capacities(
         &self,
         schema: &Schema,
@@ -236,9 +228,7 @@ impl<'a> TiledImage<'a> {
         }
     }
 
-    /// What a decode of `table`, whose rows `index` holds, reads beside the header: the
-    /// tile sources and the null mask of the table's cells, and the per-tile parameters
-    /// of the index.
+    /// What a decode reads beside the header: tile sources, null mask and per-tile parameters.
     fn plan<'p>(
         &'p self,
         table: TableView<'p>,
@@ -270,7 +260,6 @@ impl<'a> TiledImage<'a> {
     }
 }
 
-/// The index of the first tile along an axis past the non-empty `range`.
 const fn first_past_tile(range: &Range<usize>, tile: usize) -> usize {
     (range.end - 1) / tile + 1
 }

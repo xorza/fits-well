@@ -46,7 +46,6 @@ pub(crate) enum Storage {
 }
 
 impl Storage {
-    /// The storage part of a case's id.
     pub(crate) const fn id(self) -> &'static str {
         match self {
             Self::Plain => "plain",
@@ -65,9 +64,9 @@ impl Storage {
         }
     }
 
-    /// The tiled compression of this storage, in each codec's default tiles; `None` for
-    /// plain storage. A float image's quantization is the default, q = 4 with
-    /// `SUBTRACTIVE_DITHER_1`, as fpack writes it.
+    /// The tiled compression of this storage, in each codec's default tiles; `None` for plain.
+    /// A float image's quantization is the default, q = 4 with `SUBTRACTIVE_DITHER_1`, as fpack
+    /// writes it.
     #[cfg(feature = "compression")]
     pub(crate) fn config(self) -> Option<CompressionConfig> {
         let compression = match self {
@@ -103,7 +102,6 @@ impl Storage {
     }
 }
 
-/// What a scene file holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum SceneInput {
     /// The standard frame of a `BITPIX`, under the light header.
@@ -123,7 +121,6 @@ pub(crate) enum SceneInput {
 }
 
 impl SceneInput {
-    /// The input part of a case's id.
     pub(crate) fn id(self) -> String {
         match self {
             Self::Frame(bitpix) => policy::bitpix_id(bitpix).to_string(),
@@ -209,9 +206,8 @@ impl SceneFile {
             .map(|bitpix| Self::plain(SceneInput::Frame(bitpix)))
     }
 
-    /// Every image file a read case takes: each frame plain; the light in each integer
-    /// codec; the mask in `PLIO_1`; the float frame quantized by `RICE_1` and lossless by
-    /// `GZIP_2`.
+    /// Every image file a read case takes: each frame plain; the light in each integer codec;
+    /// the mask in `PLIO_1`; the float frame quantized by `RICE_1` and lossless by `GZIP_2`.
     pub(crate) fn images() -> Vec<Self> {
         #[cfg_attr(
             not(feature = "compression"),

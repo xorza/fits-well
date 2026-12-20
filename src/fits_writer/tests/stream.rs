@@ -2,8 +2,8 @@
 
 use crate::fits_writer::tests::*;
 
-/// A stream gives the bytes of a whole write, signed, with a header template and without,
-/// whatever its chunks, and the signed file verifies and reads back.
+/// A stream gives the bytes of a whole write, signed, with and without a header template,
+/// whatever its chunks; the signed file verifies and reads back.
 #[test]
 fn streaming_image_matches_transactional_output_and_checksums() {
     let samples = vec![1i16, -2, 300, i16::MIN, i16::MAX, 42];
@@ -44,10 +44,9 @@ fn streaming_image_matches_transactional_output_and_checksums() {
     }
 }
 
-/// Each way a stream fails poisons its writer, which then refuses the next HDU, so no
-/// signed but corrupt HDU is written: a failed write, after which a retried chunk and the
-/// finish are refused too; a chunk of another type, the stream then dropped; and a finish
-/// short of the samples.
+/// Each way a stream fails poisons its writer, which then refuses the next HDU, so no signed
+/// but corrupt HDU is written: a failed write (a retried chunk and the finish are refused too),
+/// a chunk of another type then a drop, and a finish short of the samples.
 #[test]
 fn each_failed_image_stream_poisons_the_writer() {
     type Fail = fn(ImageWriter<'_, FailingSink>);

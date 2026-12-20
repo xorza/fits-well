@@ -10,12 +10,12 @@ use crate::world_coordinates::header_read;
 use crate::world_coordinates::world_unit::WorldUnit;
 use std::iter;
 
-/// The table axes a transform takes, so a point's interpolation and its inverse search
-/// work in fixed arrays on the stack: at most 7.3 KiB (2⁷ corners of 7 coordinates, and the
-/// rest of the search state), within clippy's 16 KiB bound on a local array.
+/// Most table axes a transform takes, so a point's interpolation and inverse search fit in
+/// stack arrays: at most 7.3 KiB (2⁷ corners of 7 coordinates plus search state), within
+/// clippy's 16 KiB bound on a local array.
 const MAX_TABLE_AXES: usize = 7;
 const MAX_INVERSE_WORK: usize = 1 << 22;
-/// The reals a point's search holds at most: six per table axis, then the corners.
+/// Most reals a point's search holds: six per table axis, then the corners.
 const MAX_SEARCH_REALS: usize = MAX_TABLE_AXES * (1 << MAX_TABLE_AXES) + 6 * MAX_TABLE_AXES;
 
 #[derive(Debug, Clone)]
@@ -45,20 +45,17 @@ impl TabularReference {
 #[derive(Debug, Clone)]
 pub(crate) struct TabularDescriptor {
     pub(crate) reference: TabularReference,
-    /// Each table axis, in order.
     axes: Vec<TableAxis>,
 }
 
 impl TabularDescriptor {
-    /// The column of each table axis's index vector, in order: `None` for an axis that
-    /// declares none.
     pub(crate) fn index_columns(&self) -> impl Iterator<Item = Option<&str>> {
         self.axes.iter().map(|axis| axis.index_column.as_deref())
     }
 }
 
-/// One axis of a `-TAB` table: the image axis it maps, its reference index (`CRVAL`), the
-/// column of its index vector when it has one, and the scale of its world unit.
+/// One axis of a `-TAB` table: its image axis, reference index (`CRVAL`), optional index
+/// vector column, and world unit scale.
 #[derive(Debug, Clone)]
 struct TableAxis {
     image_axis: usize,
@@ -67,8 +64,7 @@ struct TableAxis {
     world_scale: f64,
 }
 
-/// A descriptor whose table axes are still being read: each table axis once a header axis
-/// names it.
+/// A descriptor whose table axes are still being read.
 #[derive(Debug)]
 struct PendingDescriptor {
     reference: TabularReference,
@@ -87,22 +83,20 @@ pub(crate) struct TabularTransform {
     inverse: InverseIndex,
 }
 
-/// What the inverse searches, built with the transform.
 #[derive(Debug, Clone)]
 enum InverseIndex {
-    /// One table axis: the coordinate array's maximal strictly monotonic runs, in order.
+    /// One table axis: the maximal strictly monotonic runs of the coordinate array.
     Runs(Vec<MonotonicRun>),
-    /// More: the cells along each table axis, and for each cell and coordinate axis the
-    /// least and the greatest of its extended corners and their rounding tolerance,
-    /// `[min, max, tolerance]`, which the search's first level tests.
+    /// More: the cells along each table axis and, per cell and coordinate axis,
+    /// `[min, max, tolerance]` of its extended corners, tested at the search's first level.
     Cells {
         cell_lengths: Vec<usize>,
         bounds: Vec<f64>,
     },
 }
 
-/// Nodes `start..=end` of a one-axis coordinate array, which rise or fall strictly and
-/// whose intervals all have distinct index values.
+/// Nodes `start..=end` of a one-axis coordinate array that rise or fall strictly, with
+/// distinct index values at every interval.
 #[derive(Debug, Clone, Copy)]
 struct MonotonicRun {
     start: usize,
@@ -110,8 +104,8 @@ struct MonotonicRun {
     direction: IndexDirection,
 }
 
-/// Where a point lies along one table axis: the zero-based node below it, and the
-/// fraction of the interval past that node, in [−0.5, 1.5] at the ends.
+/// Where a point lies along one table axis: the node below it and the fraction past it,
+/// in [−0.5, 1.5] at the ends.
 #[derive(Debug, Clone, Copy)]
 struct Interval {
     position: usize,
@@ -241,8 +235,7 @@ impl TabularDescriptor {
 }
 
 impl TabularTransform {
-    /// The transform `descriptor` declares over `arrays`, its table's first-row arrays,
-    /// checked against the declaration.
+    /// The transform `descriptor` declares over `arrays`, checked against the declaration.
     pub(crate) fn from_arrays(
         descriptor: &TabularDescriptor,
         arrays: TabularArrays,
@@ -331,8 +324,8 @@ impl TabularTransform {
         Ok(transform)
     }
 
-    /// The maximal strictly monotonic runs of a one-axis array. A run ends where two
-    /// neighbours are equal, where their index values are, and where the array turns.
+    /// The maximal strictly monotonic runs of a one-axis array. A run ends at equal
+    /// neighbours, equal index values, or a turn.
     fn monotonic_runs(&self) -> Vec<MonotonicRun> {
         let coordinates = &self.coordinates;
         let usable = |position: usize| {
@@ -369,8 +362,8 @@ impl TabularTransform {
         runs
     }
 
-    /// Each cell's level-0 corners, as the search evaluates them first: the bounds that
-    /// let it pass over a cell that cannot hold the point without spending its budget.
+    /// Each cell's level-0 corners: bounds that let the search skip a cell that cannot hold
+    /// the point without spending its budget.
     fn cell_bounds(&self) -> Result<InverseIndex> {
         let cell_lengths: Vec<usize> = self
             .lengths
@@ -385,7 +378,7 @@ impl TabularTransform {
         let mut bounds = Vec::new();
         allocation::try_reserve(&mut bounds, cell_count.saturating_mul(3 * dimensions))?;
         let mut buffers = SearchBuffers::new();
-        // The corners alone, no search: no node spends the budget.
+        // No search: the corners alone spend no budget.
         let mut search = buffers.search(self, 0);
         for cell in 0..cell_count {
             search.enter_cell(cell, &cell_lengths);
@@ -406,8 +399,8 @@ impl TabularTransform {
         })
     }
 
-    /// Replace the intermediate world coordinate of this transform's axes in
-    /// `coordinates` with their world coordinate.
+    /// Replaces the intermediate world coordinate of this transform's axes in `coordinates`
+    /// with their world coordinate.
     pub(super) fn to_world(&self, coordinates: &mut [f64]) -> Result<()> {
         if self.axes.len() == 1 {
             let image_axis = self.axes[0];
@@ -430,8 +423,7 @@ impl TabularTransform {
         Ok(())
     }
 
-    /// The world coordinate of `image_axis` alone, from the intermediate coordinate
-    /// `intermediate` gives each image axis of the transform.
+    /// The world coordinate of `image_axis` alone, from `intermediate`.
     pub(super) fn to_world_axis(
         &self,
         image_axis: usize,
@@ -457,8 +449,8 @@ impl TabularTransform {
         Ok(result)
     }
 
-    /// Replace the world coordinate of this transform's axes in `coordinates` with
-    /// their intermediate world coordinate.
+    /// Replaces the world coordinate of this transform's axes in `coordinates` with their
+    /// intermediate world coordinate.
     pub(super) fn to_intermediate(&self, coordinates: &mut [f64]) -> Result<()> {
         match &self.inverse {
             InverseIndex::Runs(runs) => {
@@ -474,7 +466,6 @@ impl TabularTransform {
         }
     }
 
-    /// The intermediate coordinate of `interval` along `table_axis`.
     fn intermediate(&self, table_axis: usize, interval: Interval) -> Result<f64> {
         let upsilon = interval.position as f64 + 1.0 + interval.fraction;
         if !(0.5..=self.lengths[table_axis] as f64 + 0.5).contains(&upsilon) {
@@ -483,8 +474,8 @@ impl TabularTransform {
         Ok(self.array_to_index(table_axis, upsilon) - self.reference_indices[table_axis])
     }
 
-    /// The world coordinate of a one-axis table at `intermediate`: the vertex loop's two
-    /// weights, so the same bits as [`Self::for_each_interpolation_vertex`] gives.
+    /// The world coordinate of a one-axis table at `intermediate`, with the same bits as
+    /// [`Self::for_each_interpolation_vertex`].
     fn world_one_dimensional(&self, intermediate: f64) -> Result<f64> {
         let interval = self.axis_interval(0, intermediate)?;
         if self.lengths[0] == 1 {
@@ -512,8 +503,8 @@ impl TabularTransform {
         Ok(location)
     }
 
-    /// Where the intermediate coordinate `intermediate` lies along `table_axis`: the
-    /// interval below its array coordinate, the first or the last one past an end.
+    /// Where `intermediate` lies along `table_axis`: the interval below its array
+    /// coordinate, or the first or last one past an end.
     fn axis_interval(&self, table_axis: usize, intermediate: f64) -> Result<Interval> {
         let psi = intermediate + self.reference_indices[table_axis];
         let upsilon = self.index_to_array(table_axis, psi)?;
@@ -666,11 +657,10 @@ impl TabularTransform {
         point * self.axes.len()
     }
 
-    /// The interval of a one-axis array that holds `target`: the first one in array
-    /// order, as wcslib's `tabx2s` scan takes it, which the standard asks of an array
-    /// that need not be monotonic. A binary search in each strictly monotonic run, in
-    /// order, finds it: a run holds the target once, the lower of two intervals at a
-    /// node. Past the ends, the half-interval extrapolations.
+    /// The interval of a one-axis array that holds `target`: the first in array order, as
+    /// wcslib's `tabx2s` takes it (the standard allows a non-monotonic array). A binary
+    /// search in each monotonic run finds it; a run holds the target once, the lower of two
+    /// intervals at a node. Past the ends, the half-interval extrapolations.
     fn locate_one_dimensional(&self, runs: &[MonotonicRun], target: f64) -> Result<Interval> {
         if !target.is_finite() {
             return Err(domain(self.axes[0]));
@@ -718,9 +708,9 @@ impl TabularTransform {
         Err(domain(self.axes[0]))
     }
 
-    /// Replace the world coordinates of this transform's axes in `coordinates` with
-    /// their intermediate coordinates: the first cell in array order whose sub-voxel
-    /// search holds them, past each cell whose `bounds` cannot.
+    /// Replaces the world coordinates of this transform's axes in `coordinates` with their
+    /// intermediate coordinates: the first cell in array order whose sub-voxel search holds
+    /// them, skipping cells whose `bounds` cannot.
     fn invert_multidimensional(
         &self,
         cell_lengths: &[usize],
@@ -738,8 +728,7 @@ impl TabularTransform {
             return Err(domain(self.axes[0]));
         }
         for (cell, cell_bounds) in bounds.chunks_exact(3 * dimensions).enumerate() {
-            // The search's first level, with its corners known: no corner within
-            // tolerance of the target, and none on its other side.
+            // Level 0 with corners known: none within tolerance of the target, none past it.
             let outside = cell_bounds
                 .as_chunks::<3>()
                 .0
@@ -774,27 +763,26 @@ pub(crate) struct TableArray {
     pub(crate) values: Vec<f64>,
 }
 
-/// The first-row arrays a `-TAB` transform reads from its table: the coordinate array,
-/// and each table axis's index vector, `None` where its axis declares none.
+/// The first-row arrays a `-TAB` transform reads: the coordinate array and each table
+/// axis's optional index vector.
 #[derive(Debug)]
 pub(crate) struct TabularArrays {
     pub(crate) coordinates: TableArray,
     pub(crate) indices: Vec<Option<TableArray>>,
 }
 
-/// Where a point lies in the table: each table axis's interval below it and its fraction
-/// past the interval's start, in the first entries, one a table axis.
+/// Where a point lies in the table: per table axis, the interval below it and the fraction
+/// past the interval's start, in the first entries.
 #[derive(Debug)]
 struct TabularLocation {
     base: [usize; MAX_TABLE_AXES],
     delta: [f64; MAX_TABLE_AXES],
 }
 
-/// The state of one point's sub-voxel search in three buffers, which
-/// [`SearchBuffers::search`] splits into its parts: per table axis the target, the
-/// cell's box start and extent, the solution, the box offset and the rounding
-/// tolerance, then the corners; the cell base, the voxel and a corner's index; and
-/// whether a corner lies below, above or on the target.
+/// One point's sub-voxel search state in three buffers split by [`SearchBuffers::search`]:
+/// per table axis the target, the cell's box start and extent, the solution, the box offset
+/// and the rounding tolerance, then the corners; the cell base, voxel and corner index; and
+/// whether each corner lies below, above or on the target.
 #[derive(Debug)]
 struct SearchBuffers {
     reals: [f64; MAX_SEARCH_REALS],
@@ -811,8 +799,7 @@ impl SearchBuffers {
         }
     }
 
-    /// The search of `transform`'s cells, each of whose nodes costs `node_work` of its
-    /// budget.
+    /// The search of `transform`'s cells, each node costing `node_work` of its budget.
     fn search<'a>(
         &'a mut self,
         transform: &'a TabularTransform,
@@ -859,8 +846,8 @@ struct SubvoxelSearch<'a> {
     extent: &'a mut [f64],
     solution: &'a mut [f64],
     delta: &'a mut [f64],
-    /// Per coordinate axis, how far an interpolated corner may sit from the
-    /// exact value through rounding alone — see [`SubvoxelSearch::fill_corners`].
+    /// Per coordinate axis, how far an interpolated corner may sit from the exact value
+    /// through rounding alone; see [`SubvoxelSearch::fill_corners`].
     tolerance: &'a mut [f64],
     corners: &'a mut [f64],
     base: &'a mut [usize],
@@ -874,7 +861,7 @@ struct SubvoxelSearch<'a> {
 }
 
 impl SubvoxelSearch<'_> {
-    /// Start on cell `cell` of the grid of `cell_lengths`, in array order: its base node
+    /// Starts on cell `cell` of the grid of `cell_lengths`, in array order: its base node
     /// and the box it searches, half a cell past each end of the array.
     fn enter_cell(&mut self, cell: usize, cell_lengths: &[usize]) {
         let mut remainder = cell;
@@ -968,8 +955,8 @@ impl SubvoxelSearch<'_> {
         Ok(false)
     }
 
-    /// The corners of the current voxel at `level`, of side `size` of the cell's box,
-    /// and their rounding tolerance.
+    /// The corners of the current voxel at `level`, of side `size` of the cell's box, and
+    /// their rounding tolerance.
     fn fill_corners(&mut self, level: usize, size: f64) {
         let dimensions = self.transform.axes.len();
         for table_axis in 0..dimensions {
@@ -1113,7 +1100,7 @@ const fn subvoxel_size(level: usize) -> f64 {
     }
 }
 
-/// `-TAB` fixtures for the tabular, reader and WCS bench code.
+/// `-TAB` fixtures for the tabular, reader and WCS benches.
 #[cfg(feature = "internals")]
 pub(crate) mod internals {
     use crate::alternate::Alternate;
@@ -1151,7 +1138,6 @@ pub(crate) mod internals {
             })
     }
 
-    /// The header of [`lookup_raw`], with each column's `TDIMn`.
     pub(crate) fn lookup_header(columns: &[(&str, &[f64], Option<&str>)]) -> Header {
         let mut header = lookup_raw(columns).header();
         for (index, &(_, _, shape)) in columns.iter().enumerate() {
@@ -1162,7 +1148,6 @@ pub(crate) mod internals {
         header
     }
 
-    /// The row [`lookup_header`] describes.
     pub(crate) fn lookup_bytes(columns: &[(&str, &[f64], Option<&str>)]) -> Vec<u8> {
         lookup_raw(columns).data()
     }
@@ -1183,8 +1168,8 @@ pub(crate) mod internals {
     }
 
     impl Header {
-        /// Make image axis `axis` a `-TAB` axis that reads table axis `table_axis` of the
-        /// `column` column in `WCS-TABLE`, with unit pixels and no offsets.
+        /// Makes image axis `axis` a `-TAB` axis reading table axis `table_axis` of `column`
+        /// in `WCS-TABLE`, in pixels with no offsets.
         pub(crate) fn set_tab_axis(&mut self, axis: usize, column: &str, table_axis: usize) {
             self.set_internal(format!("CTYPE{axis}").as_str(), format!("AX{axis:02}-TAB"))
                 .set_internal(format!("CRPIX{axis}").as_str(), 0.0)
@@ -1199,7 +1184,6 @@ pub(crate) mod internals {
         }
     }
 
-    /// Entries in the [`indexed_wcs`] lookup.
     pub(crate) const INDEX_LENGTH: usize = 100_000;
 
     /// A `WAVE-TAB` axis over a 100 000-entry monotonic lookup: index value 2i holds
@@ -1232,14 +1216,12 @@ pub(crate) mod internals {
         })
     }
 
-    /// One pixel through the indexed lookup.
     pub fn tabular_forward_at_pixel(pixel: f64) -> f64 {
         let mut world = [0.0];
         indexed_wcs().pixel_to_world(&[pixel], &mut world).unwrap();
         world[0]
     }
 
-    /// One world coordinate back through the indexed lookup.
     pub fn tabular_inverse_at_world(world: f64) -> f64 {
         let mut pixel = [0.0];
         indexed_wcs().world_to_pixel(&[world], &mut pixel).unwrap();
@@ -1263,7 +1245,6 @@ pub(crate) mod internals {
         pixel.into_iter().sum()
     }
 
-    /// The transform `descriptor` declares over the arrays the reader reads from `table`.
     pub(crate) fn from_table(
         descriptor: &TabularDescriptor,
         table: TableView<'_>,
@@ -1271,7 +1252,6 @@ pub(crate) mod internals {
         TabularTransform::from_arrays(descriptor, reader::tabular_arrays(descriptor, table)?)
     }
 
-    /// The transform `header` declares, with every `-TAB` axis read from `table`.
     pub(crate) fn resolved_wcs(header: &Header, table: &Table) -> Wcs {
         let axis_count =
             usize::try_from(header.get_integer(keywords::NAXIS).unwrap().unwrap()).unwrap();

@@ -8,14 +8,13 @@ use crate::fits_error::{CompressedDataDefect, FitsError, HcompressDefect};
 use crate::internals::fixture::Fixture;
 use std::assert_matches;
 
-/// The lossless codec, read back with no smoothing.
 const LOSSLESS: hcompress::Codec = hcompress::Codec {
     scale: HcompressScale::Lossless,
     smoothing: Smoothing::Off,
     plane: hcompress::Codec::PLANE_2D,
 };
 
-/// A tile of `shape`, whose samples' width an HCOMPRESS stream does not read.
+/// A tile of `shape`; HCOMPRESS ignores the sample width.
 fn tile(shape: &[usize]) -> Tile<'_> {
     Tile {
         shape,
@@ -24,7 +23,6 @@ fn tile(shape: &[usize]) -> Tile<'_> {
     }
 }
 
-/// `values` of `tdims` as a lossless `HCOMPRESS_1` stream.
 fn lossless(values: &[i64], tdims: &[usize], scratch: &mut hcompress::HcompressScratch) -> Vec<u8> {
     LOSSLESS
         .encode(values, tile(tdims), scratch)
@@ -65,9 +63,8 @@ fn transform_of_64_bit_values_matches_external_golden() {
     assert_eq!(decoded, values);
 }
 
-/// A tile of ny = 2 by nx = 3 decodes losslessly as itself. The decoder reads nx and ny
-/// from the stream and checks them against the tile shape it is handed, so another shape,
-/// the transposed one of the same count among them, is refused, not transformed blindly.
+/// A tile of ny = 2 by nx = 3 decodes losslessly as itself. The decoder checks the stream's
+/// nx and ny against the tile shape, so another shape, even the transposed one, is refused.
 #[test]
 fn tile_decode_refuses_another_shape() {
     let vals: Vec<i64> = vec![10, 20, 30, 40, 50, 60];

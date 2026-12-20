@@ -3,12 +3,11 @@
 use crate::compression::decode::tile_scratch_set::SetCapacities;
 use crate::compression::tile_geometry::TileCapacities;
 
-/// What one read's decode holds while it runs, from
-/// [`ImageDecodePlan::decode_capacities`]: the wave of narrowed tiles and their lengths,
-/// the tile the scatter places, and the tile sets. The wave and the scatter tile are
-/// exact; the sets are a bound — one for each worker that takes a run of the read's tiles,
-/// as many as the workers or the runs, each reserved to the largest tile's buffers before
-/// its first tile, so none grows.
+/// What one read's decode holds while it runs, from [`ImageDecodePlan::decode_capacities`]: the
+/// wave of narrowed tiles and their lengths, the tile the scatter places, and the tile sets.
+/// The wave and the scatter tile are exact; the sets are a bound of one per worker that takes
+/// a run of tiles, each reserved to the largest tile's buffers before its first tile so none
+/// grows.
 ///
 /// [`ImageDecodePlan::decode_capacities`]: crate::compression::decode::image_decode_plan::ImageDecodePlan::decode_capacities
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

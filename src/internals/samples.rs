@@ -11,14 +11,12 @@ pub(crate) fn be<T: Copy, const N: usize>(values: &[T], to_be: impl Fn(T) -> [u8
     values.iter().flat_map(|&v| to_be(v)).collect()
 }
 
-/// `count` bytes of `37·i mod 256`: 37 is coprime with 256, so each run of 256 holds
-/// every byte value once.
+/// `count` bytes of `37·i mod 256`: 37 is coprime with 256, so each run of 256 holds every byte.
 #[cfg(feature = "compression")]
 pub(crate) fn byte_plane(count: usize) -> Vec<u8> {
     (0..count).map(|i| i.wrapping_mul(37) as u8).collect()
 }
 
-/// The scaling `BZERO + BSCALE × stored`, with no `BLANK`.
 pub(crate) const fn linear(bscale: f64, bzero: f64) -> Scaling {
     Scaling {
         bscale,
@@ -36,7 +34,6 @@ pub(crate) const BITPIXES: [Bitpix; 6] = [
     Bitpix::F64,
 ];
 
-/// The values a stored integer of `bitpix` holds, or `None` for a float type.
 pub(crate) fn integer_range(bitpix: Bitpix) -> Option<RangeInclusive<i64>> {
     match bitpix {
         Bitpix::U8 => Some(0..=i64::from(u8::MAX)),
@@ -47,8 +44,7 @@ pub(crate) fn integer_range(bitpix: Bitpix) -> Option<RangeInclusive<i64>> {
     }
 }
 
-/// Scale and zero pairs that are not finite: a NaN or infinite scale, the second with a
-/// NaN zero too, and a NaN or infinite zero after a finite scale.
+/// Scale and zero pairs that are not finite.
 pub(crate) const NONFINITE: [[f64; 2]; 4] = [
     [f64::NAN, 0.0],
     [f64::INFINITY, f64::NAN],
@@ -57,8 +53,7 @@ pub(crate) const NONFINITE: [[f64; 2]; 4] = [
 ];
 
 /// `count` samples of `bitpix`: sample `i` is `i` (u8), `i − 30` (i16), `1000·i − 7` (i32),
-/// `−50·i` (i64), `0.5·i` (f32) or `−0.25·i` (f64), so every type holds distinct values of
-/// both signs where it can, each exact.
+/// `−50·i` (i64), `0.5·i` (f32) or `−0.25·i` (f64): distinct, exact values of both signs.
 pub(crate) fn ramp(bitpix: Bitpix, count: usize) -> Data {
     debug_assert!(count <= 256, "a u8 ramp of {count} samples wraps");
     let index = 0..count;
@@ -84,8 +79,7 @@ pub(crate) fn ramp(bitpix: Bitpix, count: usize) -> Data {
     }
 }
 
-/// The flat indices of the section `ranges` of an image of `shape`, in order, axis 0
-/// fastest.
+/// The flat indices of the section `ranges` of an image of `shape`, axis 0 fastest.
 pub(crate) fn section_indices(shape: &[usize], ranges: &[Range<usize>]) -> Vec<usize> {
     debug_assert_eq!(shape.len(), ranges.len());
     let mut idxs = vec![0];
@@ -101,7 +95,6 @@ pub(crate) fn section_indices(shape: &[usize], ranges: &[Range<usize>]) -> Vec<u
     idxs
 }
 
-/// The samples of `data` at `idxs`, in order.
 pub(crate) fn gather(data: &Data, idxs: &[usize]) -> Data {
     fn pick<T: Copy>(values: &[T], idxs: &[usize]) -> Vec<T> {
         idxs.iter().map(|&i| values[i]).collect()
@@ -169,7 +162,6 @@ impl Bits for f64 {
     }
 }
 
-/// The bit pattern of each of `values`, `None` for a NaN, so any NaN matches any other.
 pub(crate) fn nan_blind_of<T: Bits>(values: &[T]) -> Vec<Option<u64>> {
     values
         .iter()
@@ -181,7 +173,6 @@ pub(crate) fn bits_of<T: Bits>(values: &[T]) -> Vec<u64> {
     values.iter().map(|&value| value.bits()).collect()
 }
 
-/// The bit pattern of each sample of `data`.
 fn bits(data: &Data) -> Vec<u64> {
     match data {
         Data::U8(values) => bits_of(values),
@@ -193,15 +184,13 @@ fn bits(data: &Data) -> Vec<u64> {
     }
 }
 
-/// Assert that `actual` and `expected` hold one type and the same bits, so a NaN's payload
-/// counts.
+/// Assert that `actual` and `expected` hold one type and the same bits, NaN payloads included.
 #[track_caller]
 pub(crate) fn assert_same_bits(actual: &Data, expected: &Data, label: &str) {
     assert_eq!(actual.bitpix(), expected.bitpix(), "{label}: sample types");
     assert_eq!(bits(actual), bits(expected), "{label}");
 }
 
-/// The bit pattern of each sample of `data`, `None` for a NaN, so any NaN matches any other.
 #[cfg(feature = "compression")]
 pub(crate) fn nan_blind_bits(data: &Data) -> Vec<Option<u64>> {
     match data {

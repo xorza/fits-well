@@ -29,7 +29,6 @@ impl Mjd {
         Self::normalized(day, Expansion::from(fraction)).expect("an MJD day fits i64")
     }
 
-    /// The whole day.
     pub const fn day(self) -> i64 {
         self.day
     }

@@ -16,9 +16,9 @@ use crate::internals::samples::BITPIXES;
 use crate::internals::scene;
 use crate::internals::scene::WIDTH;
 
-/// `atomic/decode/<type>`, `atomic/encode/<type>`, `atomic/physical/<output>/<scaling>-<type>` and
-/// `atomic/unsigned/<type>`, each on one row of the standard frame. Per sample, in the stored
-/// bytes.
+/// `atomic/decode/<type>`, `atomic/encode/<type>`, `atomic/physical/<output>/<scaling>-<type>`
+/// and `atomic/unsigned/<type>`, each on one row of the standard frame. Per sample, in the
+/// stored bytes.
 pub(crate) fn atomic(c: &mut Criterion) {
     decode(c);
     encode(c);
@@ -26,8 +26,8 @@ pub(crate) fn atomic(c: &mut Criterion) {
     unsigned(c);
 }
 
-/// `atomic/decode/<type>`: the big-endian row swapped into a reused buffer of words, as a view
-/// read decodes. `u8` has no swap, so no case.
+/// `atomic/decode/<type>`: the big-endian row swapped into a reused buffer of words. `u8` has
+/// no swap, so no case.
 fn decode(c: &mut Criterion) {
     let mut group = Kind::Atomic.group(c, "decode", Scale::Row);
     let mut words = Vec::new();
@@ -45,8 +45,8 @@ fn decode(c: &mut Criterion) {
     group.finish();
 }
 
-/// `atomic/encode/<type>`: the row appended big-endian to a reused buffer, as the writer stages
-/// a data unit. `u8` is a copy, so no case.
+/// `atomic/encode/<type>`: the row appended big-endian to a reused buffer. `u8` is a copy, so
+/// no case.
 fn encode(c: &mut Criterion) {
     let mut group = Kind::Atomic.group(c, "encode", Scale::Row);
     let mut out = Vec::new();
@@ -63,10 +63,9 @@ fn encode(c: &mut Criterion) {
     group.finish();
 }
 
-/// `atomic/physical/<output>/<scaling>-<type>`: `BZERO + BSCALE × sample` straight from the
-/// big-endian row into a reused row of `f32` or `f64`, the one pass a physical read makes,
-/// under the frame's own scaling (`stored`) and, for an integer, with a `BLANK` sentinel too
-/// (`blank`), the branch a sentinel adds.
+/// `atomic/physical/<output>/<scaling>-<type>`: `BZERO + BSCALE × sample` from the big-endian
+/// row into a reused row of `f32` or `f64`, under the frame's own scaling (`stored`) and, for
+/// an integer, with a `BLANK` sentinel too (`blank`).
 fn physical(c: &mut Criterion) {
     let mut group = Kind::Atomic.group(c, "physical", Scale::Row);
     for bitpix in BITPIXES {
@@ -89,8 +88,7 @@ fn physical(c: &mut Criterion) {
     group.finish();
 }
 
-/// Times one row of the standard frame of `bitpix`, under its scaling with `blank`, to
-/// physical values of `O`.
+/// Times one row of the standard frame of `bitpix`, under its scaling with `blank`, to `O`.
 fn physical_case<O: PhysicalSample>(b: &mut Bencher<'_>, bitpix: Bitpix, blank: Option<i64>) {
     let row = scene::sky(bitpix, WIDTH, 1, 1);
     let scaling = Scaling {

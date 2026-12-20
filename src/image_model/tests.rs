@@ -164,9 +164,8 @@ fn decodes_big_endian_integers_and_floats() {
     );
 }
 
-/// A caller generic over the sample type converts through `Sample`: a slice views as its
-/// own variant, a view gives its samples back only as their own type, and `BITPIX`
-/// names the type.
+/// A caller generic over the sample type converts through `Sample`: a slice views as its own
+/// variant, a view gives its samples back only as their own type, and `BITPIX` names the type.
 #[test]
 fn samples_convert_by_type() {
     let view = View::from(&[1i16, -2][..]);
@@ -181,8 +180,7 @@ fn samples_convert_by_type() {
         Err(Data::F64(vec![0.5]))
     );
 
-    // The column and unsigned values convert alike, through their element traits, and
-    // every view slices.
+    // The column and unsigned values convert alike, and every view slices.
     let column = ColumnData::from(vec![Some(true), None]);
     assert_eq!(column, ColumnData::Logical(vec![Some(true), None]));
     assert_eq!(
@@ -205,9 +203,8 @@ fn samples_convert_by_type() {
     assert_eq!(Vec::<i8>::try_from(unsigned.clone()), Err(unsigned));
 }
 
-/// The affine is one fused multiply-add: `BSCALE × raw` of 134217729² = 2⁵⁴ + 2²⁸ + 1
-/// needs 55 bits, and `BZERO` = −(2⁵⁴ + 2²⁸) leaves exactly 1. A product rounded first
-/// to its 53 bits loses the 1 and gives 0.
+/// The affine is one fused multiply-add: `BSCALE × raw` of 134217729² = 2⁵⁴ + 2²⁸ + 1 needs 55
+/// bits, and `BZERO` = −(2⁵⁴ + 2²⁸) leaves exactly 1. A product rounded first to 53 bits gives 0.
 #[test]
 fn physical_values_round_once() {
     let scaling = samples::linear(134_217_729.0, -18_014_398_777_917_440.0);
@@ -242,8 +239,8 @@ fn image_data_views_preserve_ranges_for_every_sample_type() {
     let f64_values = Data::F64(vec![-2.5, -0.0, 0.0, 3.5]);
     assert_eq!(f64_values.view().slice(1..3), View::F64(&[-0.0, 0.0]));
 
-    // Each typed accessor answers for its own variant alone, and the owned data converts
-    // back to its vector, or comes back whole for any other type.
+    // Each typed accessor answers for its own variant alone; the owned data converts back to
+    // its vector, or comes back whole for any other type.
     let typed = |view: View<'_>| {
         [
             view.as_u8().is_some(),
@@ -340,8 +337,7 @@ fn encode_is_the_inverse_of_decode() {
 
 #[test]
 fn float_inf_and_nan_payloads_round_trip_bit_for_bit() {
-    // §3.4 / Appendix E mandate preserving ±Inf and signaling/quiet NaN payloads
-    // without canonicalizing. PartialEq can't compare NaN, so check raw bits.
+    // §3.4 / Appendix E require preserving ±Inf and NaN payloads. NaN != NaN, so compare bits.
     let f32_bits: [u32; 5] = [
         0x7F80_0000, // +Inf
         0xFF80_0000, // -Inf
@@ -395,9 +391,8 @@ fn physical_applies_scaling_and_maps_blank_to_nan() {
         samples::nan_blind_of(&[25.0_f32, f32::NAN, -5.0])
     );
 
-    // The f32 plane is the f64 plane narrowed element-wise, even where f32 must
-    // round: BSCALE = 0.1 is not representable, so the scaling accrues error that
-    // the shared f64 evaluation then narrows identically in both methods.
+    // The f32 plane is the f64 plane narrowed element-wise, even where f32 must round:
+    // BSCALE = 0.1 is not representable, and both methods narrow the same f64 evaluation.
     let rounded = image(
         Data::I32(vec![0, 7, 123_456_789]),
         samples::linear(0.1, 0.0),
@@ -409,9 +404,9 @@ fn physical_applies_scaling_and_maps_blank_to_nan() {
     assert_eq!(physical::<f32>(&rounded), via_f64);
 }
 
-/// Signed storage with the matching `BZERO` offset is the unsigned (or signed-byte)
-/// integer with its sign bit flipped: the typed view recovers it exactly from an
-/// image and from raw big-endian bytes, and the physical plane is its value.
+/// Signed storage with the matching `BZERO` offset is the unsigned (or signed-byte) integer
+/// with its sign bit flipped: the typed view recovers it exactly from an image and from raw
+/// big-endian bytes, and the physical plane is its value.
 #[test]
 fn unsigned_view_recovers_exact_typed_integers() {
     let cases = [
@@ -478,8 +473,8 @@ fn from_unsigned_constructors_invert_the_unsigned_view() {
 
 #[test]
 fn unsigned_u64_view_is_exact_where_physical_rounds() {
-    // 2⁵³+1 is the smallest integer f64 cannot represent. The typed view recovers
-    // it exactly; physical() (f64) rounds it to 2⁵³.
+    // 2⁵³+1 is the smallest integer f64 cannot represent. The typed view recovers it exactly;
+    // physical() (f64) rounds it to 2⁵³.
     let exact = 9_007_199_254_740_993u64; // 2⁵³ + 1
     let stored = (exact ^ 0x8000_0000_0000_0000).cast_signed();
     let img = image(Data::I64(vec![stored]), samples::linear(1.0, U64_OFFSET));
@@ -494,8 +489,7 @@ fn unsigned_returns_none_for_non_unsigned_scaling() {
     assert_eq!(signed.view().unsigned(), None);
     let scaled = image(Data::I16(vec![1, 2]), samples::linear(2.0, U16_OFFSET));
     assert_eq!(scaled.view().unsigned(), None); // BSCALE ≠ 1
-    // A buffer of another kind takes the image's; an image that is not unsigned leaves
-    // it as it was.
+    // A buffer of another kind takes the image's; a non-unsigned image leaves it as it was.
     let unsigned = image(Data::I16(vec![-32768, 0]), samples::linear(1.0, U16_OFFSET));
     let mut reused = UnsignedData::I8(vec![1, 2, 3]);
     assert!(unsigned.view().unsigned_into(&mut reused));
@@ -588,8 +582,7 @@ fn sample_type_resolves_unsigned_and_signed_byte_conventions() {
         SampleType::U16
     );
 
-    // ...but it does disqualify the *exact* view: a BLANK sample has no integer value to
-    // recover. `Scaling::unsigned_kind` guards that for the image and binary-table paths alike.
+    // ...but it does disqualify the *exact* view: a BLANK sample has no integer value to recover.
     assert_eq!(with_blank.unsigned_kind(Bitpix::I16), None);
     assert_eq!(
         s(1.0, U16_OFFSET).unsigned_kind(Bitpix::I16),

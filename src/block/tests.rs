@@ -2,7 +2,6 @@ use crate::block::*;
 
 #[test]
 fn blocks_for_rounds_up_at_the_boundary() {
-    // (input bytes, expected blocks)
     let cases = [
         (0u64, 0u64),
         (1, 1),

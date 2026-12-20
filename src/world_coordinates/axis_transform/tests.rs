@@ -15,8 +15,7 @@ use crate::world_coordinates::axis_transform::spectral_kind::{
 use crate::world_coordinates::axis_transform::spectral_rest::ResolvedRest;
 use crate::world_coordinates::axis_transform::*;
 
-/// An in-domain value for each characteristic, all describing roughly the same
-/// 1 µm photon, so every conversion below stays well inside its domain.
+/// An in-domain value for each characteristic, all describing roughly the same 1 µm photon.
 fn sample(characteristic: Characteristic) -> f64 {
     match characteristic {
         Characteristic::Frequency => 3.0e14,
@@ -25,11 +24,11 @@ fn sample(characteristic: Characteristic) -> f64 {
     }
 }
 
-/// [`convert`] and [`conversion_derivative`] are two parallel matches over the same
-/// twelve characteristic pairs that the compiler does not hold to each other, so a
-/// formula edited in one alone is a silent numerical error. `conversion_derivative` is
-/// held to a numeric derivative of `convert`: a central difference at a relative step of
-/// 1e-6 agrees far inside 1e-5, so a disagreement there is a wrong formula, not roundoff.
+/// [`convert`] and [`conversion_derivative`] are two parallel matches over the same twelve
+/// characteristic pairs that the compiler does not hold to each other, so a formula edited in
+/// one alone is a silent numerical error. `conversion_derivative` is held to a numeric
+/// derivative of `convert`: a central difference at a relative step of 1e-6 agrees far inside
+/// 1e-5, so a disagreement is a wrong formula, not roundoff.
 #[test]
 fn conversion_derivatives_match_the_conversions_they_describe() {
     let rest = ResolvedRest {
@@ -64,17 +63,16 @@ fn conversion_derivatives_match_the_conversions_they_describe() {
             checked += 1;
         }
     }
-    // Every ordered pair of distinct characteristics is a real algorithm in
-    // Table 26; none may be silently absent from the sweep.
+    // Every ordered pair of distinct characteristics is a real algorithm in Table 26; none may
+    // be absent from the sweep.
     assert_eq!(checked, 12);
 }
 
-/// One ulp δ from the rest value a velocity is c·δ/ν₀ (or c·δ/λ₀) to a part in 1e16.
-/// The forms 1 − ν/ν₀ and ν₀² − ν² round the quotient or the squares first, which
-/// leaves δ at most a few ulps of 1 and moves the velocity by a third of itself; the
-/// differences ν₀ − ν and λ − λ₀ are exact there. Each inverse gives back the
-/// characteristic one ulp from the rest value exactly, where ν₀·(1 − x) and λ₀·(1 + x)
-/// would round `1 ± x` to whole ulps of 1 first.
+/// One ulp δ from the rest value a velocity is c·δ/ν₀ (or c·δ/λ₀) to a part in 1e16. The forms
+/// 1 − ν/ν₀ and ν₀² − ν² round the quotient or the squares first, which leaves δ at most a few
+/// ulps of 1 and moves the velocity by a third of itself; the differences ν₀ − ν and λ − λ₀
+/// are exact there. Each inverse gives back the characteristic one ulp from the rest value
+/// exactly, where ν₀·(1 − x) and λ₀·(1 + x) would round `1 ± x` to whole ulps of 1 first.
 #[test]
 fn velocities_next_to_the_rest_value_keep_their_digits() {
     use crate::world_coordinates::axis_transform::spectral_kind::SpectralKind;
@@ -99,8 +97,7 @@ fn velocities_next_to_the_rest_value_keep_their_digits() {
     let wavelength = rest.wavelength.next_up();
     let wavelength_offset = (wavelength - rest.wavelength) / rest.wavelength;
     let velocity_offset = SPEED_OF_LIGHT * wavelength_offset;
-    // Each row: the characteristic one ulp from the rest value, the world value it is,
-    // and the two directions.
+    // Each row: the characteristic one ulp from the rest value, its world value, both directions.
     let rows = [
         (
             "VRAD",
@@ -159,8 +156,8 @@ fn nonlinear_algorithms_are_classified_independently_of_coordinate_type() {
     let cases = [
         ("FREQ", false),
         ("FREQ-LOG", false),
-        // §4.2.1 keeps leading blanks in a string value, so a sloppy writer's
-        // `' FREQ-LOG'` still has to classify as the spectral axis it names.
+        // §4.2.1 keeps leading blanks in a string value, so `' FREQ-LOG'` still classifies as
+        // the spectral axis it names.
         (" FREQ-LOG", false),
         ("FREQ-TAB", true),
         ("TIME", false),
@@ -198,8 +195,7 @@ fn nonlinear_algorithms_are_classified_independently_of_coordinate_type() {
                 Tolerance::abs(1e-6, "a few ulps of the 1.4e9 Hz frequency (2.4e-7)"),
                 ctype,
             );
-            // The reference pixel is the native pole, which the rotation takes to CRVAL
-            // through the sine and cosine of δ₀.
+            // The reference pixel is the native pole, which the rotation takes to CRVAL.
             tolerance::assert_close(
                 &out[..2],
                 &[45.0, 30.0],
@@ -328,13 +324,13 @@ fn rounding_scale(ctype: &str, reference: f64) -> f64 {
 
 /// Table 26's algorithms and the types derived from them (ENER, WAVN, VRAD, VOPT,
 /// ZOPT, BETA), each evaluated at pixel 3 by wcslib with RESTFRQ = 1420405751 Hz.
-/// wcslib's velocities lose digits to their differences of squares, VELO-F2V's
-/// 1.3e-8 m/s of the exact 2000.0066712779978 that `spectral_frame`'s tests hold this
-/// evaluation to; the bound of c·4ε = 2.7e-7 m/s covers both.
+/// wcslib's velocities lose digits to their differences of squares, VELO-F2V's 1.3e-8 m/s of
+/// the exact 2000.0066712779978 that `spectral_frame`'s tests hold this evaluation to; the
+/// bound of c·4ε = 2.7e-7 m/s covers both.
 #[test]
 fn spectral_algorithms_match_wcslib() {
-    // A conversion chain is a few products, quotients and a square root, each
-    // rounding by at most half an ulp of the sampled quantity.
+    // A conversion chain is a few products, quotients and a square root, each rounding by at
+    // most half an ulp of the sampled quantity.
     const ROUNDING: f64 = 4.0 * f64::EPSILON;
     let cases = [
         SpectralGolden {
@@ -572,8 +568,8 @@ fn spectral_units_are_normalized_to_table_25_defaults() {
             "{}",
             case.ctype
         );
-        // The unit's factor and its product with the reference round, and the world
-        // passes through the quantity the axis samples.
+        // The unit's factor and its product with the reference round, and the world passes
+        // through the quantity the axis samples.
         let world = to_world(&wcs, &[1.0]).unwrap()[0];
         let bound = 2.0 * f64::EPSILON * rounding_scale(case.ctype, case.canonical_reference);
         tolerance::assert_within(
@@ -680,8 +676,8 @@ fn logarithmic_axes_apply_domains_units_and_inverse() {
     );
 }
 
-/// Every code parses to the algorithm that names it back, and an `X2P` code must
-/// express the coordinate type's own characteristic and convert between two.
+/// Every code parses to the algorithm that names it back, and an `X2P` code must express the
+/// coordinate type's own characteristic and convert between two.
 #[test]
 fn spectral_algorithm_codes_round_trip_and_check_their_variables() {
     use crate::world_coordinates::axis_transform::spectral_algorithm::SpectralAlgorithm;

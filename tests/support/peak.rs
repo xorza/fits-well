@@ -1,5 +1,5 @@
-//! What the read-bytes tests share: the images they write, and the run of views they
-//! measure against the counting allocator's live bytes and peak.
+//! What the read-bytes tests share: the images they write and the run of views they measure
+//! against the counting allocator.
 
 use std::io::Cursor;
 use std::ops::Range;
@@ -12,8 +12,8 @@ use fits_well::{FitsReader, FitsWriter, ImageReader, ViewBytes};
 
 use crate::support::counting::ALLOCATOR;
 
-/// The image every case writes: 61 × 47, so no tiling divides it, of values that keep
-/// each codec's tiles of unequal sizes.
+/// The image every case writes: 61 × 47, so no tiling divides it, with values that keep
+/// each codec's tiles unequal in size.
 const SHAPE: [usize; 2] = [61, 47];
 
 fn integers() -> Vec<i16> {
@@ -34,8 +34,8 @@ fn floats() -> Vec<f32> {
         .collect()
 }
 
-/// A file of one tiled-compressed image of `samples`, in `tiles`, through `compression`;
-/// a float image quantized as `quantization` says.
+/// A file of one tiled-compressed image of `samples` in `tiles` through `compression`, a
+/// float image quantized as `quantization` says.
 fn written(
     samples: Data,
     tiles: [usize; 2],
@@ -55,7 +55,6 @@ fn written(
     writer.into_inner()
 }
 
-/// One case: its name, its file, and what its tile sets inflate with.
 #[derive(Debug)]
 pub(crate) struct Case {
     name: String,
@@ -63,8 +62,7 @@ pub(crate) struct Case {
     inflate: Inflate,
 }
 
-/// How a case's tile sets meet the inflate state the figure counts for a container with a
-/// gzip column.
+/// How a case's tile sets meet the inflate state the figure counts for a gzip column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Inflate {
     /// No gzip column: the figure counts none.
@@ -75,8 +73,8 @@ enum Inflate {
     Used,
 }
 
-/// Every case's file: row tiles, square tiles and one tile, each through every codec, for
-/// an integer, a quantized float and a lossless float image.
+/// Every case's file: row tiles, square tiles and one tile, through every codec, for an
+/// integer, a quantized float and a lossless float image.
 pub(crate) fn cases() -> Vec<Case> {
     let tilings = [("row", [SHAPE[0], 1]), ("square", [16, 16]), ("one", SHAPE)];
     let quantized = Quantization::relative(4.0, Dither::default()).unwrap();
@@ -108,7 +106,7 @@ pub(crate) fn cases() -> Vec<Case> {
             bytes: written(mask().into(), tiles, Compression::Plio, None),
             inflate: Inflate::None,
         });
-        // A quantized image's container has a gzip column, for the tiles it stores
+        // A quantized image's container has a gzip column for the tiles it stores
         // losslessly, which these are not.
         cases.push(Case {
             name: format!("{tiling} RICE_1 f32"),
@@ -125,12 +123,12 @@ pub(crate) fn cases() -> Vec<Case> {
     cases
 }
 
-/// The regions a run views in turn, in two orders. Chunks of 16 whole rows, as a chunked
-/// reader takes them, then the whole image, then a section that touches more tiles than a
-/// chunk: the buffers the reader keeps grow twice, and a stream's copy of the whole unit
-/// comes after the largest decode, so the figure, which adds each buffer's largest and the
-/// largest decode, is above the peak. The same, the whole image first and the section
-/// next: each buffer grows once, before the largest decode, which the section's is.
+/// The regions a run views in turn, in two orders. First: chunks of 16 whole rows, as a
+/// chunked reader takes them, the whole image, then a section touching more tiles than a
+/// chunk. The reader's buffers grow twice and a stream's copy of the whole unit comes after
+/// the largest decode, so the figure (each buffer's largest plus the largest decode) is
+/// above the peak. Second: the whole image, then the section; each buffer grows once,
+/// before the largest decode, which is the section's.
 fn orders() -> [[Vec<Range<usize>>; 5]; 2] {
     let rows = |rows: Range<usize>| vec![0..SHAPE[0], rows];
     let section = vec![5..40, 7..30];
@@ -146,15 +144,14 @@ fn orders() -> [[Vec<Range<usize>>; 5]; 2] {
     ]
 }
 
-/// Open the image of each case's file, from memory and from a stream, view the regions of
-/// each of [`orders`] in turn, and, when `measured`, hold the peak above what the reader
-/// held before the image opened to `view_bytes`: never past it. On one worker, which
-/// makes the one tile set the figure counts, and in the order that grows each buffer
-/// once, the figure is the peak, the room the inflate state's bound leaves for a case
-/// whose container has a gzip column — all of it where no tile inflates — and for a
-/// stream at most the header block its staging buffer held.
-/// An empty region list stands for the whole image. The first pass warms what a process
-/// makes once — the pool's workers, the dither table.
+/// Opens the image of each case's file, from memory and from a stream, views the regions of
+/// each of [`orders`] in turn and, when `measured`, holds the peak above what the reader
+/// held before the image opened to `view_bytes`, never past it. On one worker, in the order
+/// that grows each buffer once, the figure is the peak: the room the inflate state's bound
+/// leaves for a gzip-column container (all of it where no tile inflates) and, for a stream,
+/// at most the header block its staging buffer held. An empty region list stands for the
+/// whole image. The first pass warms what a process makes once: the pool's workers and the
+/// dither table.
 pub(crate) fn check(cases: &[Case]) {
     #[cfg(feature = "parallel")]
     let workers = rayon::current_num_threads();
@@ -195,8 +192,8 @@ pub(crate) fn check(cases: &[Case]) {
                         };
                         let over = held.figure - held.peak - room;
                         // A stream's staging buffer holds the header block the scan read,
-                        // which it holds beside its new block while it grows for the whole
-                        // image: the figure counts it beside the buffers that grow later.
+                        // beside its new block while it grows for the whole image, so the
+                        // figure counts it beside the buffers that grow later.
                         let block = if stream { BLOCK_SIZE as isize } else { 0 };
                         assert!(
                             (0..=block).contains(&over),
@@ -209,9 +206,9 @@ pub(crate) fn check(cases: &[Case]) {
     }
 }
 
-/// What a run of views held above what the reader held before the image opened, and
-/// what `view_bytes` said it would; and what the finish of a sum that holds nothing of the
-/// views added at its peak, and what `finish_bytes` said it would.
+/// What a run of views held above what the reader held before the image opened, and what
+/// `view_bytes` said it would; likewise for the finish of a sum that holds nothing of the
+/// views, against `finish_bytes`.
 #[derive(Debug)]
 struct Held {
     peak: isize,
@@ -261,7 +258,6 @@ fn views(
     }
 }
 
-/// The region `ranges` stands for: the whole image for none.
 fn region(ranges: &[Range<usize>]) -> Region<'_> {
     if ranges.is_empty() {
         Region::All

@@ -28,11 +28,8 @@ pub(crate) const fn padded_len(len: u64) -> Option<u64> {
     blocks_for(len).checked_mul(BLOCK_SIZE as u64)
 }
 
-/// Fill bytes needed to round `len` up to the next 2880-byte boundary; `0` when it
-/// already sits on one.
-///
-/// The fill length of [`padded_len`]'s rounding, for a writer that emits the fill
-/// separately from the unit.
+/// Fill bytes needed to round `len` up to the next 2880-byte boundary, as [`padded_len`]
+/// rounds; `0` when it already sits on one. For a writer that emits the fill separately.
 pub(crate) const fn padding(len: usize) -> usize {
     (BLOCK_SIZE - len % BLOCK_SIZE) % BLOCK_SIZE
 }

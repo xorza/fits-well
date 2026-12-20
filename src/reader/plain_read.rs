@@ -50,7 +50,6 @@ impl<'a> StoredRuns<'a> {
         })
     }
 
-    /// The stored bytes of the region.
     pub(super) const fn len(&self) -> usize {
         match self {
             Self::All { len, .. } | Self::Section { len, .. } => *len,

@@ -7,7 +7,7 @@ use crate::world_coordinates::native_coordinate::NativeCoordinate;
 use crate::world_coordinates::projection::ProjectedCoordinate;
 use crate::world_coordinates::projection::Projection;
 
-/// HEALPix's kernel: the constants of `H = PVi_1` and `K = PVi_2`.
+/// The constants of `H = PVi_1` and `K = PVi_2`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Healpix {
     k: f64,

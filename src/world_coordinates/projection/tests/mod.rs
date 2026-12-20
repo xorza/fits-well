@@ -27,9 +27,8 @@ mod healpix;
 mod perspective;
 mod zenithal;
 
-/// A celestial WCS and its pixel → world golden: `RA---`/`DEC--` of `projection`, CRPIX
-/// `crpix` and CDELT (−`cdelt`, `cdelt`) on both axes, and the projection's
-/// [`Projection::test_parameters`].
+/// A celestial WCS and its pixel → world golden: `RA---`/`DEC--` of `projection`, CRPIX `crpix`
+/// and CDELT (−`cdelt`, `cdelt`) on both axes, and [`Projection::test_parameters`].
 #[derive(Debug)]
 struct ProjectionGolden {
     projection: Projection,
@@ -315,8 +314,8 @@ const PROJECTION_GOLDEN: &[ProjectionGolden] = &[
     },
 ];
 
-/// Each WCS of [`PROJECTION_GOLDEN`] gives astropy's world coordinates, and its
-/// world → pixel inverts them.
+/// Each WCS of [`PROJECTION_GOLDEN`] gives astropy's world coordinates, and world → pixel
+/// inverts them.
 #[test]
 fn projections_match_astropy() {
     for row in PROJECTION_GOLDEN {
@@ -332,8 +331,7 @@ fn projections_match_astropy() {
             .iter()
             .map(|&(x, y, _, _)| [x, y])
             .collect();
-        // Each world coordinate is below 256°, whose ulp is 128 ε; in pixels it is that
-        // over the scale.
+        // Each world coordinate is below 256°, whose ulp is 128 ε; in pixels, over the scale.
         let tolerance = Tolerance::abs(
             2.0 * 128.0 * f64::EPSILON / row.cdelt,
             "two ulps of the world coordinate",
@@ -342,8 +340,8 @@ fn projections_match_astropy() {
     }
 }
 
-/// A kernel's golden: `native` (φ, θ) projects to `projected` (x, y), which deprojects
-/// to `deprojected`.
+/// A kernel's golden: `native` (φ, θ) projects to `projected` (x, y), which deprojects to
+/// `deprojected`.
 #[derive(Debug)]
 struct NativeGolden {
     projection: Projection,
@@ -491,7 +489,6 @@ const NATIVE_GOLDEN: &[NativeGolden] = &[
     },
 ];
 
-/// Each kernel of [`NATIVE_GOLDEN`] gives its plane point and inverts it to its native one.
 #[test]
 fn projections_match_their_native_goldens() {
     for row in NATIVE_GOLDEN {
@@ -515,7 +512,6 @@ fn projections_match_their_native_goldens() {
             &format!("{row:?} inverse"),
         );
     }
-    // The slant terms move the point off the radial SIN.
     let slant = raw(Projection::Sin, &[0.0, 0.2, -0.1])
         .project(NativeCoordinate::from_degrees(30.0, 60.0))
         .unwrap();
@@ -525,8 +521,8 @@ fn projections_match_their_native_goldens() {
     assert_ne!([slant.x, slant.y], [radial.x, radial.y]);
 }
 
-/// Native points over the sphere: three northern ones, the native north pole, two
-/// southern ones and the south pole, and two next to the equator at the far longitudes.
+/// Native points over the sphere: three northern, the native north pole, two southern, the
+/// south pole, and two next to the equator at the far longitudes.
 const SPHERE: &[[f64; 2]] = &[
     [30.0, 70.0],
     [-40.0, 50.0],
@@ -539,8 +535,8 @@ const SPHERE: &[[f64; 2]] = &[
     [179.0, 0.0],
 ];
 
-/// A kernel keeps the direction of a native point to a few roundings: the worst,
-/// QSC at a face edge, misses it by 8 ε rad.
+/// A kernel keeps the direction of a native point to a few roundings: the worst, QSC at a face
+/// edge, misses it by 8 ε rad.
 const NATIVE_ROUND_TRIP: Tolerance = Tolerance::abs(16.0 * f64::EPSILON, "a few roundings");
 
 /// The distance between the directions of `a` and `b` (rad): the chord of their unit
@@ -562,8 +558,8 @@ fn chord(a: NativeCoordinate, b: NativeCoordinate) -> f64 {
         .sqrt()
 }
 
-/// Every projection's deprojection inverts its projection over the part of [`SPHERE`]
-/// its domain holds.
+/// Every projection's deprojection inverts its projection over the part of [`SPHERE`] its
+/// domain holds.
 #[test]
 fn projections_round_trip() {
     use Projection::*;
@@ -711,7 +707,6 @@ fn degenerate_projection_parameters_are_refused() {
 
 #[test]
 fn unsupported_projection_codes_refuse_complete_transforms() {
-    // Short codes represent space-padded algorithm names after FITS text trimming.
     for code in ["XPH", "UV", "U"] {
         let h = WcsHeader::celestial(code, [1.0, 1.0], [10.0, 20.0], [2.0, 3.0]).image_header();
         let w = Wcs::from_header(&h, None).unwrap();
@@ -734,9 +729,8 @@ fn unsupported_projection_codes_refuse_complete_transforms() {
 
 #[test]
 fn mismatched_celestial_projections_are_refused() {
-    // §8.2: the longitude and latitude axes must share one projection. Pairing
-    // RA---TAN with DEC--SIN is malformed — reject it rather than silently adopt
-    // whichever axis is seen first.
+    // §8.2: the longitude and latitude axes must share one projection. RA---TAN with DEC--SIN
+    // is malformed and rejected, not resolved to whichever axis is seen first.
     let mut h = Header::new();
     h.set_internal(keywords::NAXIS, 2);
     h.set_internal("CTYPE1", "RA---TAN")
@@ -751,8 +745,7 @@ fn mismatched_celestial_projections_are_refused() {
         })
     );
 
-    // A galactic-frame pair sharing TAN builds fine — exercises the one shared
-    // classifier on the non-RA/DEC longitude/latitude forms (`GLON`/`GLAT`).
+    // A galactic pair sharing TAN builds: exercises the shared classifier on `GLON`/`GLAT`.
     let mut g = Header::new();
     g.set_internal(keywords::NAXIS, 2);
     g.set_internal("CTYPE1", "GLON-TAN")
@@ -767,10 +760,9 @@ fn mismatched_celestial_projections_are_refused() {
     );
 }
 
-/// A conic's mid-latitude θ_a = `PVi_1` is mandatory and nonzero: absent (→ 0), the cone
-/// of `1/tan 0` has no apex, and the description is refused as every other bad parameter
-/// is. COE at η = 90° has the constant sinθ_a·cosη = 0 and is refused too; CEA takes
-/// 0 < λ ≤ 1.
+/// A conic's mid-latitude θ_a = `PVi_1` is mandatory and nonzero: absent (→ 0), the cone of
+/// `1/tan 0` has no apex, and the description is refused as every other bad parameter is. COE
+/// at η = 90° has the constant sinθ_a·cosη = 0 and is refused too; CEA takes 0 < λ ≤ 1.
 #[test]
 fn degenerate_cone_and_cea_parameters_are_invalid() {
     let degenerate = |code: &str, pv: &[f64]| {
@@ -929,9 +921,8 @@ fn plane_points_without_a_world_point_are_refused() {
         let kernel = raw(projection, parameters);
         let result = kernel.deproject(x, y);
         if imaged {
-            // The domain alone: each kernel's own tests hold its accuracy, and CSC's
-            // inverse is the published approximation, whose round trip misses (10, 10) by
-            // 2.8e-3°.
+            // The domain alone: each kernel's own tests hold its accuracy, and CSC's inverse
+            // is the published approximation, whose round trip misses (10, 10) by 2.8e-3°.
             result.unwrap_or_else(|error| panic!("{projection:?} ({x}, {y}): {error}"));
         } else {
             assert_matches!(
@@ -998,7 +989,6 @@ fn near_limit_projection_formulas_keep_their_precision() {
     );
 }
 
-/// Each projection prints as its `CTYPEi` code, which names it back.
 #[test]
 fn projection_prints_its_code() {
     assert_eq!(Projection::Tan.to_string(), "TAN");

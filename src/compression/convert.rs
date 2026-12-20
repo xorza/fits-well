@@ -1,6 +1,6 @@
-//! Byte/type conversions shared across the image and table compression paths:
-//! gathering a tile's pixels, widening to/narrowing from the `i64`/`f64` the codecs
-//! work in, big-endian (de)serialization, and tile-cell accessors.
+//! Conversions shared by the image and table compression paths: gathering a tile's pixels,
+//! widening to and narrowing from the `i64`/`f64` the codecs work in, big-endian
+//! (de)serialization, and tile-cell accessors.
 
 use crate::bintable::element_kind::ElementKind;
 use crate::bintable::vla_column::VlaCell;

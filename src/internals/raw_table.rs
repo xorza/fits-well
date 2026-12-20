@@ -4,7 +4,6 @@
 use crate::bintable::internals::table_header;
 use crate::header_model::{Header, keywords};
 
-/// One column: its optional `TTYPEn` and its cells, one per row.
 #[derive(Debug)]
 struct RawColumn {
     ttype: Option<String>,
@@ -13,13 +12,10 @@ struct RawColumn {
 
 #[derive(Debug)]
 enum Cells {
-    /// Fixed cells of `tform`, their bytes in the rows.
     Fixed { tform: String, rows: Vec<Vec<u8>> },
-    /// `1P` descriptors of elements of `code`, each row's bytes in the heap.
     Heap { code: char, rows: Vec<Vec<u8>> },
 }
 
-/// A binary table of `row_count` rows, built a column at a time.
 #[derive(Debug)]
 pub(crate) struct RawTable {
     row_count: usize,
@@ -34,7 +30,6 @@ impl RawTable {
         }
     }
 
-    /// A fixed column `ttype` of `tform` whose cells, one per row, hold `rows`.
     #[must_use]
     pub(crate) fn fixed(mut self, ttype: Option<&str>, tform: &str, rows: &[&[u8]]) -> Self {
         self.push(
@@ -47,7 +42,6 @@ impl RawTable {
         self
     }
 
-    /// A `1P{code}` column `ttype` whose heap arrays, one per row, hold `rows`.
     #[must_use]
     pub(crate) fn heap(mut self, ttype: Option<&str>, code: char, rows: &[&[u8]]) -> Self {
         let size = element_size(code);
@@ -75,7 +69,6 @@ impl RawTable {
         });
     }
 
-    /// The header: the structure, each `TFORMn` and `TTYPEn`, and `PCOUNT` for the heap.
     pub(crate) fn header(&self) -> Header {
         let tforms: Vec<String> = self
             .columns
@@ -102,7 +95,6 @@ impl RawTable {
         header
     }
 
-    /// The data unit: the rows, each column's cell in turn, then the heap.
     pub(crate) fn data(&self) -> Vec<u8> {
         let mut data = Vec::new();
         let mut offsets: Vec<usize> = vec![0; self.columns.len()];
@@ -154,7 +146,6 @@ impl RawTable {
     }
 }
 
-/// The bytes of one heap element of the `TFORMn` letter `code`.
 fn element_size(code: char) -> usize {
     match code {
         'B' | 'L' | 'A' => 1,

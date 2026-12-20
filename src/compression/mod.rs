@@ -1,17 +1,12 @@
-//! Tiled image+table compression (§10) — behind the `compression` feature.
+//! Tiled image and table compression (§10), behind the `compression` feature.
 //!
-//! A compressed image is a `BINTABLE` with `ZIMAGE = T`: the original image
-//! (`ZBITPIX`, `ZNAXISn`) is split into `ZTILEn` tiles, each compressed and stored
-//! in `COMPRESSED_DATA` (with `GZIP_COMPRESSED_DATA`/`UNCOMPRESSED_DATA` fallbacks).
-//! This module holds the shared pieces — the write-time [`Compression`] and
-//! [`CompressionConfig`], the [`tile_codec::TileCodec`] dispatch, and the
-//! per-tile [`map_tiles`] fan-out — while the directions live in [`decode`]
-//! ([`TiledImage::decode_into`]) and [`encode`] ([`encode::compress_image`], all five codecs:
-//! `GZIP_1`, `GZIP_2`, `RICE_1`, `PLIO_1`, `HCOMPRESS_1` with `SMOOTH=1` decode).
-//! Float images are quantized per-tile (`ZSCALE`/`ZZERO`) with `NO_DITHER`,
-//! `SUBTRACTIVE_DITHER_1`, or `SUBTRACTIVE_DITHER_2`. The per-codec work lives in
-//! [`gzip`], [`rice`], [`plio`], and [`hcompress`]; tiled *table* compression
-//! (§10.3) lives in [`table`] ([`table::compress_table`] and [`table::TiledTable`]).
+//! A compressed image is a `BINTABLE` with `ZIMAGE = T`: the image is split into `ZTILEn`
+//! tiles, each compressed into `COMPRESSED_DATA` (with `GZIP_COMPRESSED_DATA` and
+//! `UNCOMPRESSED_DATA` fallbacks). This module holds the write-time [`Compression`] and
+//! [`CompressionConfig`], the [`tile_codec::TileCodec`] dispatch and the per-tile
+//! [`map_tiles`] fan-out. Reading lives in [`decode`] ([`TiledImage::decode_into`]), writing
+//! in [`encode`] ([`encode::compress_image`]), the codecs in [`gzip`], [`rice`], [`plio`] and
+//! [`hcompress`], and tiled table compression (§10.3) in [`table`].
 //!
 //! [`TiledImage::decode_into`]: decode::tiled_image::TiledImage::decode_into
 
@@ -116,16 +111,16 @@ enum HcompressScale {
 }
 
 impl Hcompress {
-    /// Lossy HCOMPRESS whose scale is `scale` times each tile's background noise, a
-    /// finite positive number, as fpack's `-s scale`.
+    /// Lossy HCOMPRESS at `scale` times each tile's background noise, as fpack's `-s scale`.
+    /// `scale` is finite and positive.
     pub fn relative(scale: f64) -> Result<Self> {
         Ok(Self {
             scale: HcompressScale::Relative(Self::positive(scale)?),
         })
     }
 
-    /// Lossy HCOMPRESS with one scale `scale` for every tile, a finite positive
-    /// number, as fpack's `-s -scale`.
+    /// Lossy HCOMPRESS at one `scale` for every tile, as fpack's `-s -scale`. `scale` is
+    /// finite and positive.
     pub fn absolute(scale: f64) -> Result<Self> {
         Ok(Self {
             scale: HcompressScale::Absolute(Self::positive(scale)?),
@@ -153,8 +148,7 @@ impl HcompressScale {
     }
 }
 
-/// Typed tiled-compression choice. Codec-specific configuration lives only on the
-/// variant that consumes it.
+/// Typed tiled-compression choice; codec configuration lives on the variant that uses it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Compression {
     Gzip(Gzip),
@@ -202,21 +196,19 @@ impl Compression {
         }
     }
 
-    /// FITS `ZCMPTYPE` name written for this choice.
     pub const fn name(self) -> &'static str {
         self.tile_codec(IntBitpix::I32, 0).name()
     }
 }
 
-/// A tiled-compression write: the codec, the tiles, and a float image's quantization.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompressionConfig {
     compression: Compression,
-    /// Fastest axis first for an image; one axis, the rows, for a table. Empty means
-    /// the default: for an image one tile per row, or for `HCOMPRESS_1` cfitsio's
-    /// default (full rows, one band up to 30 rows, else bands of 16 rows unless that
-    /// leaves a last band of 1 to 3, which moves to cfitsio's next candidate height);
-    /// for a table cfitsio's tiles of about [`DEFAULT_TABLE_TILE_BYTES`].
+    /// Fastest axis first for an image; one axis, the rows, for a table. Empty means the
+    /// default: one tile per row for an image; for `HCOMPRESS_1` cfitsio's (full rows, one
+    /// band up to 30 rows, else bands of 16 rows unless that leaves a last band of 1 to 3,
+    /// which moves to cfitsio's next candidate height); for a table about
+    /// [`DEFAULT_TABLE_TILE_BYTES`].
     tiles: Vec<usize>,
     /// `None` until set, which a float image reads as [`Quantization::default`]. An
     /// integer image and a table refuse a set level.
@@ -236,25 +228,21 @@ impl CompressionConfig {
         }
     }
 
-    /// The tile shape: one length per image axis, fastest first, or one row count for
-    /// a table.
     #[must_use]
     pub fn with_tiles(mut self, tiles: impl Into<Vec<usize>>) -> Self {
         self.tiles = tiles.into();
         self
     }
 
-    /// A float image's quantization; [`Quantization::default`] when it is not set. An
-    /// integer image's and a table's write refuse a level, and take [`Quantization::NONE`],
-    /// as they keep their values.
+    /// A float image's quantization; [`Quantization::default`] when unset. An integer image
+    /// or a table refuses a set level and takes [`Quantization::NONE`].
     #[must_use]
     pub const fn with_quantization(mut self, quantization: Quantization) -> Self {
         self.quantization = Some(quantization);
         self
     }
 
-    /// Whether a quantization level is set, relative or absolute: what an integer image
-    /// and a table refuse. Unset, the config quantizes a float image alone.
+    /// Whether a quantization level is set, which an integer image and a table refuse.
     fn quantizes(&self) -> bool {
         self.quantization
             .is_some_and(|quantization| matches!(quantization.spacing(), Spacing::Quantized(_)))
@@ -290,10 +278,9 @@ impl CompressionConfig {
     }
 }
 
-/// The offset between a `PLIO_1` stream's values and an image's stored values: 32768
-/// for a u16 image (`BITPIX = 16`, `BZERO = 32768`), whose stream holds the physical
-/// values, as cfitsio writes and reads it (`imcompress.c`, `imcomp_convert_tile_tshort`
-/// and `imcomp_decompress_tile`); 0 for any other image.
+/// The offset between a `PLIO_1` stream's values and an image's stored values: 32768 for a
+/// u16 image (`BITPIX = 16`, `BZERO = 32768`), whose stream holds physical values, as cfitsio
+/// does (`imcompress.c`, `imcomp_convert_tile_tshort`, `imcomp_decompress_tile`); else 0.
 fn plio_offset(bitpix: Bitpix, scaling: Scaling) -> i64 {
     if bitpix == Bitpix::I16 && scaling.bzero == 32768.0 {
         32768
@@ -306,18 +293,13 @@ fn parameter_index(keyword: Keyword) -> Option<usize> {
     keyword.index_after(keywords::ZNAME)
 }
 
-/// Map `f` over each tile index `0..ntiles`, collecting the per-tile results in
-/// tile order and short-circuiting on the first error. `init` builds the scratch `f`
-/// writes through, reused across a run of tiles: under `parallel`, one for each rayon job,
-/// which rayon splits as it balances, so at most one alive for each worker, as `f` starts no
-/// parallel work; a single one serially. One read of a 4096² image in 4096 tiles of a row
-/// ran `init` 855 times on 10 workers and 48 times on 4, with never more alive than workers.
+/// Maps `f` over each tile index `0..ntiles`, collecting results in tile order and failing
+/// with the lowest tile's error. `init` builds the scratch `f` writes through, reused across
+/// a run of tiles: under `parallel` one per rayon job, so at most one alive per worker as `f`
+/// starts no parallel work; one serially.
 ///
-/// Tiles (de)compress independently and the codecs are compute-bound, so with the
-/// `parallel` feature this fans the per-tile work across the rayon pool for a
-/// near-linear speedup. The caller then folds the ordered results through safe
-/// slices; heap concatenation stays serial, while image scatter may partition the
-/// destination into disjoint rows.
+/// Tiles (de)compress independently and the codecs are compute-bound, so `parallel` fans
+/// the work across the rayon pool.
 #[cfg(feature = "parallel")]
 fn map_tiles<S, T, I, F>(ntiles: usize, init: I, f: F) -> Result<Vec<T>>
 where
@@ -339,16 +321,15 @@ where
     (0..ntiles).map(|t| f(&mut scratch, t)).collect()
 }
 
-/// The synthetic planes the codec fixtures in `test_resources/comp_*` encode.
 /// The check of a quantized read that tests and benches share.
 #[cfg(feature = "internals")]
 pub(crate) mod half_step {
     use crate::image_model::bitpix::Bitpix;
     use crate::internals::tolerance::{Tolerance, assert_within};
 
-    /// Assert that `back` is within half the quantization step `zscale` of `original`,
-    /// plus the roundings of the dither arithmetic and of storing a sample of `bitpix`: an
-    /// ulp of an f32, or four roundings of f64 arithmetic, relative to the sample.
+    /// Asserts `back` is within half the quantization step `zscale` of `original`, plus the
+    /// roundings of the dither arithmetic and of storing a sample of `bitpix`: an f32 ulp, or
+    /// four f64 roundings, relative to the sample.
     #[track_caller]
     pub(crate) fn assert_within_half_step(
         original: f64,
@@ -373,6 +354,7 @@ pub(crate) mod half_step {
     }
 }
 
+/// The synthetic planes the codec fixtures in `test_resources/comp_*` encode.
 #[cfg(test)]
 pub(crate) mod internals {
     use crate::bintable::Table;
@@ -383,8 +365,6 @@ pub(crate) mod internals {
     use crate::header_model::Header;
     use crate::image_model::Image;
 
-    /// Decode the tiled image `header` describes from its container `table`, resolving
-    /// the kind and geometry the way the reader's scan does.
     pub(crate) fn decompress_image(header: &Header, table: &Table) -> Result<Image> {
         let kind = HduKind::from_header(header, HduPosition::Extension)?;
         let image = ImageGeometry::from_header(header, kind)?;

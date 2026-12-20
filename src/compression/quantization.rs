@@ -6,30 +6,26 @@ use crate::fits_error::Result;
 
 /// A float image's quantization for [`crate::FitsWriter::write_compressed_image`].
 ///
-/// [`Quantization::NONE`] stores the floats losslessly (`ZQUANTIZ = 'NONE'`, `GZIP_1`
-/// or `GZIP_2` only). [`Quantization::relative`] spaces each tile's levels at its
-/// background noise divided by `level`, as fpack's `-q level`;
-/// [`Quantization::absolute`] spaces every tile's levels at one `step`, as fpack's
-/// `-q -step`. The default is `relative(4.0)` with `SUBTRACTIVE_DITHER_1`, cfitsio's.
+/// [`Quantization::NONE`] stores floats losslessly (`ZQUANTIZ = 'NONE'`, `GZIP_1` or `GZIP_2`
+/// only). [`Quantization::relative`] spaces levels at each tile's noise divided by `level`, as
+/// fpack's `-q level`; [`Quantization::absolute`] at one `step`, as fpack's `-q -step`. The
+/// default is `relative(4.0)` with `SUBTRACTIVE_DITHER_1`, cfitsio's.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Quantization(Spacing);
 
-/// Whether a float image is stored losslessly or quantized.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Spacing {
     None,
     Quantized(Levels),
 }
 
-/// The levels a quantized image's tiles round to, and the dither before rounding.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Levels {
     pub(super) step: QuantizationStep,
     pub(super) dither: Dither,
 }
 
-/// The spacing of a tile's quantized levels (cfitsio's `qlevel`, whose sign selects
-/// the form).
+/// The spacing of a tile's quantized levels (cfitsio's `qlevel`, whose sign selects the form).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum QuantizationStep {
     /// The tile's noise estimate divided by this level.
@@ -39,12 +35,10 @@ pub(super) enum QuantizationStep {
 }
 
 impl Quantization {
-    /// Lossless: a float image's samples themselves, gzip'd. An integer image and a table
-    /// take it too, as they keep their values.
+    /// Lossless; an integer image and a table take it too, as they keep their values.
     pub const NONE: Self = Self(Spacing::None);
 
-    /// Levels spaced at each tile's noise estimate divided by `level`, a finite
-    /// positive number.
+    /// Levels at each tile's noise estimate divided by `level`, finite and positive.
     pub fn relative(level: f64, dither: Dither) -> Result<Self> {
         Ok(Self(Spacing::Quantized(Levels {
             step: QuantizationStep::Relative(positive(level, |level| {
@@ -54,7 +48,7 @@ impl Quantization {
         })))
     }
 
-    /// Levels spaced at `step` for every tile, a finite positive number.
+    /// Levels at `step` for every tile, finite and positive.
     pub fn absolute(step: f64, dither: Dither) -> Result<Self> {
         Ok(Self(Spacing::Quantized(Levels {
             step: QuantizationStep::Absolute(positive(step, |step| {
@@ -124,11 +118,10 @@ pub(super) enum Seed {
 }
 
 impl DitherSeed {
-    /// `(Σ bytes of every sample mod 10000) + 1`: the same image gives the same file,
-    /// and images that differ get different seeds.
+    /// `(Σ bytes of every sample mod 10000) + 1`, so the same image gives the same file.
     pub const FROM_SAMPLES: Self = Self(Seed::FromSamples);
 
-    /// The seed `seed`, from 1 to 10000.
+    /// Seed `seed`, from 1 to 10000.
     pub fn fixed(seed: u16) -> Result<Self> {
         if !(1..=10_000).contains(&seed) {
             return Err(FitsError::InvalidCompressionParameter {
@@ -152,14 +145,13 @@ pub(super) enum DitherMethod {
 }
 
 impl DitherMethod {
-    /// Whether this method applies a per-pixel dither (everything but `None`).
     pub(super) const fn dithered(self) -> bool {
         !matches!(self, Self::None)
     }
 
-    /// The method a `ZQUANTIZ` value names; `None` for a value this crate does not
-    /// model. A float image must reproduce its dither exactly, so the decoder refuses
-    /// an unrecognized value there; an integer image ignores `ZQUANTIZ`.
+    /// The method a `ZQUANTIZ` value names; `None` for one this crate does not model. A float
+    /// image must reproduce its dither exactly, so the decoder refuses an unrecognized value;
+    /// an integer image ignores `ZQUANTIZ`.
     pub(super) fn parse(s: &str) -> Option<Self> {
         match s {
             "NO_DITHER" => Some(Self::None),

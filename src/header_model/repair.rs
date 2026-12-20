@@ -3,7 +3,6 @@
 /// One repair `Header::parse` made, reported by `Header::repairs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Repair {
-    /// The 1-based position of the record in the header unit as read.
     pub record: usize,
     pub kind: RepairKind,
 }

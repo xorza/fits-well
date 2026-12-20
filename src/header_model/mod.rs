@@ -38,25 +38,20 @@ use crate::image_model::bitpix::Bitpix;
 use crate::keyword::Keyword;
 use std::slice;
 
-/// A parsed header unit: an *ordered* list of content cards plus a side index
-/// for O(1) keyword lookup.
+/// A parsed header unit: an ordered list of records plus a side index for keyword lookup.
 ///
-/// Order and duplicates are preserved exactly (commentary cards repeat, and
-/// record order is significant), so the model is a vector — never a map. The
-/// terminating `END` record is implicit and not stored as a card. Long-string
-/// values split across `CONTINUE` records are reassembled into a single value
-/// card on read and re-emitted as a canonical `CONTINUE` chain on write, so the
-/// round-trip preserves the logical model (not necessarily the original byte
-/// split).
+/// Order and duplicates are preserved, so the model is a vector, never a map. The `END` record
+/// is implicit. A long string split across `CONTINUE` records is one value on read and is
+/// re-emitted as a canonical `CONTINUE` chain on write, so a round trip keeps the logical model,
+/// not the original byte split.
 #[derive(Debug, Clone, Default)]
 pub struct Header {
     records: Vec<Record>,
     /// First occurrence of each valued keyword → index into `records`.
     ///
     /// Invariant: every entry points at the first [`Record::Valued`] with that keyword,
-    /// or a [`Record::Malformed`] so named, whose lookup fails. Parsing builds the index
-    /// alongside the records; an edit of one record maintains it, and a bulk edit
-    /// rebuilds it. The records stay private so the two cannot part.
+    /// or a [`Record::Malformed`] so named, whose lookup fails. The records stay private so
+    /// the two cannot part.
     index: HashMap<Keyword, usize>,
     /// First occurrence of each `HIERARCH` name → index into `records`, under the same
     /// invariant.
@@ -66,8 +61,7 @@ pub struct Header {
 }
 
 impl Header {
-    /// Parse a header unit from its raw bytes (a whole number of 80-byte cards;
-    /// the reader supplies block-aligned input). Stops at the `END` record.
+    /// Parse a header unit from its raw, block-aligned bytes. Stops at the `END` record.
     pub fn parse(bytes: &[u8]) -> Result<Self> {
         // One record per card bounds both: CONTINUE folding only merges, and commentary skips
         // the index.
@@ -117,9 +111,8 @@ impl Header {
     }
 
     /// The value of the first valued record with this name. Every method that names a
-    /// record takes a [`RecordName`]: a [`Keyword`], such as a [`keywords`] preset, a
-    /// [`HierarchName`], or a `&str`, `"EXPTIME"` or `"HIERARCH ESO DET DIT"`, which
-    /// errors with [`FitsError::InvalidKeyword`] when it names neither.
+    /// record takes a [`RecordName`]: a [`Keyword`], a [`HierarchName`], or a `&str` such as
+    /// `"EXPTIME"`, which errors with [`FitsError::InvalidKeyword`] when it names neither.
     pub fn get(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -159,7 +152,7 @@ impl Header {
         Ok(self.records[i].comment())
     }
 
-    /// Read an optional logical record without conflating absence with a wrong type.
+    /// Read an optional logical record; absence is `None`, a wrong type an error.
     pub fn get_logical(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -169,7 +162,7 @@ impl Header {
         })
     }
 
-    /// Read an optional integer record without conflating absence with a wrong type.
+    /// Read an optional integer record; absence is `None`, a wrong type an error.
     pub fn get_integer(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -177,7 +170,7 @@ impl Header {
         self.typed_optional(&named(name)?, ValueKind::Integer, Value::as_integer)
     }
 
-    /// Read an optional real record without conflating absence with a wrong type.
+    /// Read an optional real record; absence is `None`, a wrong type an error.
     pub fn get_real(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -185,8 +178,7 @@ impl Header {
         self.typed_optional(&named(name)?, ValueKind::Real, Value::as_real)
     }
 
-    /// Read an optional complex record, integer or real, without conflating absence with a
-    /// wrong type.
+    /// Read an optional complex record, integer or real; absence is `None`, a wrong type an error.
     pub fn get_complex(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -194,7 +186,7 @@ impl Header {
         self.typed_optional(&named(name)?, ValueKind::Complex, Value::as_complex)
     }
 
-    /// Read an optional text record without conflating absence with a wrong type.
+    /// Read an optional text record; absence is `None`, a wrong type an error.
     pub fn get_text(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -305,7 +297,6 @@ impl Header {
         }
     }
 
-    /// The number of records, commentary ones included.
     pub const fn len(&self) -> usize {
         self.records.len()
     }
@@ -352,13 +343,12 @@ impl Header {
         })
     }
 
-    /// `BITPIX`, mapped to the typed element kind.
     pub(crate) fn bitpix(&self) -> Result<Bitpix> {
         let code = self.require_integer(keywords::BITPIX)?;
         Bitpix::try_from(code)
     }
 
-    /// `NAXIS` — the number of axes (0 means no data array).
+    /// `NAXIS`, the number of axes (0 means no data array).
     pub(crate) fn naxis(&self) -> Result<usize> {
         let n = self.require_usize(keywords::NAXIS)?;
         // §4.4.1: `0 ≤ NAXIS ≤ 999`; also keeps `axes()` from reserving an absurd capacity.
@@ -371,7 +361,6 @@ impl Header {
         Ok(n)
     }
 
-    /// The axis lengths `NAXIS1..NAXIS{NAXIS}`, in order.
     pub(crate) fn axes(&self) -> Result<Vec<usize>> {
         let naxis = self.naxis()?;
         let mut axes = Vec::with_capacity(naxis);
@@ -381,9 +370,8 @@ impl Header {
         Ok(axes)
     }
 
-    /// `PCOUNT` (default 0), rejecting a negative value (§4.4.1). Primary-image
-    /// checks and random-groups decode use this defaulted view; role-aware extension
-    /// sizing requires the keyword explicitly.
+    /// `PCOUNT` (default 0), rejecting a negative value (§4.4.1). Role-aware extension
+    /// sizing requires the keyword explicitly instead.
     pub(crate) fn pcount(&self) -> Result<u64> {
         match self.get_integer(keywords::PCOUNT)? {
             Some(p) if p < 0 => Err(FitsError::InvalidKeywordValue {
@@ -395,7 +383,7 @@ impl Header {
         }
     }
 
-    /// `GCOUNT` (default 1), rejecting a negative value (§4.4.1) — see [`Header::pcount`].
+    /// `GCOUNT` (default 1), rejecting a negative value (§4.4.1).
     pub(crate) fn gcount(&self) -> Result<u64> {
         match self.get_integer(keywords::GCOUNT)? {
             Some(g) if g < 0 => Err(FitsError::InvalidKeywordValue {
@@ -407,16 +395,15 @@ impl Header {
         }
     }
 
-    /// Create an empty header. Build it with [`Header::set`] and friends.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Set the value of the first valued or `HIERARCH` record with this name, keeping
-    /// its comment, or append one; a malformed record of the name is replaced in its
-    /// place. [`FitsError::ReservedName`] for a control or commentary name. Text must use
-    /// restricted ASCII, and a long one continues on `CONTINUE` records; numeric values
-    /// must have a finite FITS representation. An error leaves the header unchanged.
+    /// Set the value of the first valued or `HIERARCH` record with this name, keeping its
+    /// comment, or append one; a malformed record of the name is replaced. Text must use
+    /// restricted ASCII (long text continues on `CONTINUE` records) and numbers must have a
+    /// finite FITS form. [`FitsError::ReservedName`] for a control or commentary name. An error
+    /// leaves the header unchanged.
     pub fn set(
         &mut self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -435,9 +422,8 @@ impl Header {
         Ok(self)
     }
 
-    /// Give the indexed record at `i` the `value`: a valued or `HIERARCH` record keeps
-    /// its comment, and a malformed one is replaced in its place by a record of its name.
-    /// An error leaves the record as it was.
+    /// Give the indexed record at `i` the `value`, keeping its comment; a malformed record is
+    /// replaced by one of its name. An error leaves the record as it was.
     fn replace_value(&mut self, i: usize, value: Value) -> Result<()> {
         let replacement = match &self.records[i] {
             Record::Valued {
@@ -477,8 +463,7 @@ impl Header {
         Ok(())
     }
 
-    /// [`Header::set`] for `Some`; for `None`, remove every record with this name, so
-    /// the header holds `value` or nothing.
+    /// [`Header::set`] for `Some`; `None` removes every record with this name.
     pub fn set_optional(
         &mut self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -503,8 +488,7 @@ impl Header {
             .expect("internal FITS header metadata must be valid")
     }
 
-    /// Append a duplicate valued record without replacing an earlier occurrence.
-    /// Lookup continues to return the first occurrence, matching parsed headers.
+    /// Append a duplicate valued record. Lookup still returns the first occurrence.
     pub fn append(
         &mut self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -513,8 +497,7 @@ impl Header {
         self.insert(self.records.len(), name, value)
     }
 
-    /// Insert a valued record at a logical record position. Unlike [`Header::set`],
-    /// this never replaces an existing record and can deliberately create duplicates.
+    /// Insert a valued record at a record position. Unlike [`Header::set`], never replaces.
     pub fn insert(
         &mut self,
         index: usize,
@@ -525,9 +508,8 @@ impl Header {
         self.insert_record(index, record)
     }
 
-    /// Insert `record` at the logical position `index`: the inverse of
-    /// [`Header::remove_at`]. A malformed record goes in as it is, as a parse keeps one;
-    /// any other must render.
+    /// Insert `record` at `index`, the inverse of [`Header::remove_at`]. A malformed record
+    /// goes in as it is, as a parse keeps one; any other must render.
     pub fn insert_record(&mut self, index: usize, record: Record) -> Result<&mut Self> {
         if index > self.records.len() {
             return Err(FitsError::IndexOutOfBounds {
@@ -546,7 +528,6 @@ impl Header {
         Ok(self)
     }
 
-    /// Remove the first logical record with this name, as [`Header::index_of`] finds it.
     pub fn remove(
         &mut self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -557,7 +538,6 @@ impl Header {
         self.remove_at(index).map(Some)
     }
 
-    /// Remove one logical record by zero-based position.
     pub fn remove_at(&mut self, index: usize) -> Result<Record> {
         if index >= self.records.len() {
             return Err(FitsError::IndexOutOfBounds {
@@ -569,8 +549,7 @@ impl Header {
         Ok(self.take_at(index))
     }
 
-    /// Remove every logical record with this name, as [`Header::index_of`] finds them,
-    /// returning the count removed.
+    /// Remove every record with this name, returning the count removed.
     pub fn remove_all(
         &mut self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -584,8 +563,7 @@ impl Header {
         Ok(old_len - self.records.len())
     }
 
-    /// Append the records of `source` that are named by no keyword, and those whose
-    /// keyword `keep` keeps.
+    /// Append the records of `source` named by no keyword, and those whose keyword `keep` keeps.
     pub(crate) fn append_filtered_from(
         &mut self,
         source: &Self,
@@ -601,8 +579,8 @@ impl Header {
         self.reindex();
     }
 
-    /// Remove the records whose keyword `should_remove` names, then rebuild the indexes
-    /// once after the bulk edit. A record named by no keyword stays.
+    /// Remove the records whose keyword `should_remove` names; a record named by no keyword
+    /// stays. The indexes are rebuilt once.
     pub(crate) fn remove_where(
         &mut self,
         mut should_remove: impl FnMut(Keyword) -> bool,
@@ -616,8 +594,7 @@ impl Header {
         self
     }
 
-    /// Rename valued cards in place so their order, values, and comments survive
-    /// a reversible metadata transformation.
+    /// Rename valued cards in place, keeping their order, values and comments.
     #[cfg(feature = "compression")]
     pub(crate) fn rename_keywords(&mut self, renames: &[(Keyword, Keyword)]) {
         let mut changed = false;
@@ -635,13 +612,10 @@ impl Header {
         }
     }
 
-    /// Append `record`, indexing it where it is the first of its name.
     fn push_record(&mut self, record: Record) {
         self.insert_at(self.records.len(), record);
     }
 
-    /// Insert `record` at `i`, shifting the indexed positions after it, and index it
-    /// where it is now the first of its name.
     fn insert_at(&mut self, i: usize, record: Record) {
         if i < self.records.len() {
             for position in self
@@ -669,8 +643,6 @@ impl Header {
         self.records.insert(i, record);
     }
 
-    /// Remove the record at `i`, shifting the indexed positions after it, and index the
-    /// next record of its name where it was the first.
     fn take_at(&mut self, i: usize) -> Record {
         let record = self.records.remove(i);
         for position in self
@@ -715,7 +687,6 @@ impl Header {
         record
     }
 
-    /// Rebuild both indexes after a bulk edit.
     fn reindex(&mut self) {
         self.index.clear();
         self.hierarch_index.clear();
@@ -731,10 +702,9 @@ impl Header {
         }
     }
 
-    /// Attach (or replace) the inline comment of the first valued or `HIERARCH` record
-    /// with this name. Errors with [`FitsError::MissingKeyword`] for a record the header
-    /// does not hold, and with [`FitsError::ReservedName`] for a control or commentary
-    /// name, whose records carry no inline comment. An error leaves the header unchanged.
+    /// Attach or replace the inline comment of the first valued or `HIERARCH` record with this
+    /// name. [`FitsError::MissingKeyword`] when the header has none, [`FitsError::ReservedName`]
+    /// for a control or commentary name. An error leaves the header unchanged.
     pub fn set_comment(
         &mut self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -762,11 +732,10 @@ impl Header {
             .expect("internal FITS header comments must be valid")
     }
 
-    /// Append a commentary record of this name. `text = ""` makes a physically blank
-    /// record; other text must use restricted ASCII and fit the record. Errors with
-    /// [`FitsError::AmbiguousCommentary`] for a name and text that would read back as
-    /// another record, as `"SIMPLE"` and `"= T"` would. An error leaves the header
-    /// unchanged.
+    /// Append a commentary record of this name. `text = ""` makes a blank record; other text
+    /// must use restricted ASCII and fit the record. [`FitsError::AmbiguousCommentary`] for a
+    /// name and text that would read back as another record, as `"SIMPLE"` and `"= T"`. An
+    /// error leaves the header unchanged.
     pub fn push_commentary(
         &mut self,
         name: impl TryInto<CommentaryName, Error: Into<FitsError>>,
@@ -778,11 +747,11 @@ impl Header {
         Ok(self)
     }
 
-    /// Serialize this header unit into `out`, cleared first: every record rendered to 80
-    /// bytes, blank records to fill `space`, the `END` record, then blank fill to the next
-    /// 2880-byte boundary. The blank records are space a later edit can fill in place, as
-    /// cfitsio's `ffhdef` reserves it. `signing` sets `DATASUM` and `CHECKSUM` in their
-    /// place, or after the records when the header has none, without changing `self`.
+    /// Serialize this header unit into `out`, cleared first: the records, blank records to
+    /// fill `space`, `END`, then blank fill to the next 2880-byte boundary. The blank records
+    /// are space a later edit can fill in place, as cfitsio's `ffhdef` reserves it. `signing`
+    /// sets `DATASUM` and `CHECKSUM` in their place, or after the records when the header has
+    /// none, without changing `self`.
     pub(crate) fn render_into(
         &self,
         signing: Signing,
@@ -824,16 +793,15 @@ impl Header {
         Ok(())
     }
 
-    /// The records a render of this header writes before its free records and `END`,
-    /// unsigned: a long string takes one record for each `CONTINUE` part.
+    /// The records a render writes before its free records and `END`, unsigned.
     pub(crate) fn rendered_records(&self) -> Result<usize> {
         let mut out = Vec::new();
         self.render_records(Signing::Unsigned, &mut out)?;
         Ok(out.len() / CARD_SIZE)
     }
 
-    /// Append every record rendered with `signing` to `out`; the offset of the `CHECKSUM`
-    /// record when `signing` signs.
+    /// Append every record rendered with `signing` to `out`; returns the offset of the
+    /// `CHECKSUM` record when `signing` signs.
     fn render_records(&self, signing: Signing, out: &mut Vec<u8>) -> Result<Option<usize>> {
         let signed = |keyword| match signing {
             Signing::Unsigned => None,
@@ -903,23 +871,20 @@ pub(crate) enum Signing {
 /// The blank records a rendered header holds before `END`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Space {
-    /// This many.
     Spare(usize),
     /// As many as fill exactly this many blocks; `HeaderDoesNotFit` when the records
     /// need more.
     Blocks(usize),
 }
 
-/// Two headers are equal when they hold the same records in the same order; the
-/// repairs that a parse reports are not content.
+/// Two headers are equal when they hold the same records in order; repairs are not content.
 impl PartialEq for Header {
     fn eq(&self, other: &Self) -> bool {
         self.records == other.records
     }
 }
 
-/// The record `name` names: a [`RecordName`] or a [`Keyword`] as it is, a `&str` parsed
-/// into one.
+/// The record `name` names: a [`RecordName`] or [`Keyword`] as it is, a `&str` parsed.
 fn named(name: impl TryInto<RecordName, Error: Into<FitsError>>) -> Result<RecordName> {
     name.try_into().map_err(Into::into)
 }
@@ -933,7 +898,6 @@ impl<'a> IntoIterator for &'a Header {
     }
 }
 
-/// The records of a [`Header`], in order, as [`RecordView`] views.
 #[derive(Debug, Clone)]
 pub struct Iter<'a> {
     records: slice::Iter<'a, Record>,
@@ -953,9 +917,8 @@ impl<'a> Iterator for Iter<'a> {
 
 impl ExactSizeIterator for Iter<'_> {}
 
-/// Fold a `CONTINUE` substring into the preceding long-string value card,
-/// returning `false` when the previous card is not a value awaiting continuation
-/// (i.e. a [`Value::Text`] whose text ends with the `&` continuation flag).
+/// Fold a `CONTINUE` substring into the preceding long-string value card; `false` when the
+/// previous card is not a [`Value::Text`] ending in the `&` continuation flag.
 fn fold_continuation(records: &mut [Record], substring: &str, fragment: Option<&str>) -> bool {
     let Some(
         Record::Valued {

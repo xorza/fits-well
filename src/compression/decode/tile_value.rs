@@ -7,8 +7,8 @@ use crate::fits_error::ExpectedColumn;
 use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 
-/// One tile parameter, resolved as cfitsio's `imcomp_get_compressed_image_par` resolves
-/// it: the keyword when the header has one, else the column, else neither.
+/// One tile parameter, resolved as cfitsio's `imcomp_get_compressed_image_par` does: the
+/// keyword if the header has one, else the column, else neither.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum TileValue<'a, T> {
     Absent,
@@ -17,7 +17,6 @@ pub(super) enum TileValue<'a, T> {
 }
 
 impl<'a, T: Copy> TileValue<'a, T> {
-    /// The parameter a `keyword` value and a `column` give.
     pub(super) const fn new(keyword: Option<T>, column: Option<&'a [T]>) -> Self {
         match (keyword, column) {
             (Some(value), _) => Self::Fixed(value),
@@ -26,7 +25,6 @@ impl<'a, T: Copy> TileValue<'a, T> {
         }
     }
 
-    /// The parameter, or `fallback` when neither the keyword nor the column gives it.
     #[must_use]
     pub(super) const fn or(self, fallback: Option<T>) -> Self {
         match (self, fallback) {
@@ -48,8 +46,7 @@ impl<'a, T: Copy> TileValue<'a, T> {
     }
 }
 
-/// A per-tile parameter column of a tiled image's container: its values in row order, or
-/// none when the container has no such column.
+/// A per-tile parameter column of a container, in row order; empty when the column is absent.
 #[derive(Debug, Default)]
 pub(super) struct TileColumn<T> {
     present: bool,
@@ -57,12 +54,10 @@ pub(super) struct TileColumn<T> {
 }
 
 impl<T> TileColumn<T> {
-    /// The values, `None` when the container has no such column.
     pub(super) fn values(&self) -> Option<&[T]> {
         self.present.then_some(self.values.as_slice())
     }
 
-    /// The heap bytes the values take.
     pub(super) const fn heap_bytes(&self) -> usize {
         self.values.capacity() * size_of::<T>()
     }

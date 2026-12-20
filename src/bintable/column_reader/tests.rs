@@ -428,10 +428,9 @@ fn out_of_bounds_column_is_refused() {
     );
 }
 
-/// Each accessor takes the column kinds it reads and refuses the others, naming the kind
-/// it needs: a fixed read refuses an array, a physical read a text, complex or bit column,
-/// and an array read a fixed column. `unsigned` gives `None` for a column of no unsigned
-/// convention, and a bit array has no physical value.
+/// Each accessor refuses the column kinds it does not read, naming the kind it needs.
+/// `unsigned` gives `None` for a column of no unsigned convention, and a bit array has no
+/// physical value.
 #[test]
 fn each_accessor_refuses_the_column_kinds_it_cannot_read() {
     type Read = fn(&ColumnReader<'_>) -> Result<(), FitsError>;

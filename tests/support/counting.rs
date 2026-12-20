@@ -6,11 +6,10 @@ use std::cell::Cell;
 use std::hint::black_box;
 use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
-/// [`System`], counting the calling thread's allocations, and the bytes the allocations
-/// of every thread but the harness's hold and the most they held since
-/// [`Counting::restart_peak`]. The harness's thread — libtest's main thread, which runs
-/// the test on a thread of its own and waits for it — is the first to allocate, and the
-/// one left out of the bytes.
+/// [`System`], counting the calling thread's allocations and the bytes every thread but the
+/// harness's holds, with their peak since [`Counting::restart_peak`]. The harness's thread
+/// (libtest's main thread, which runs the test on a thread of its own and waits) is the
+/// first to allocate and is left out of the bytes.
 #[derive(Debug)]
 pub(crate) struct Counting {
     live: AtomicIsize,
@@ -19,9 +18,7 @@ pub(crate) struct Counting {
 }
 
 thread_local! {
-    /// Whether this thread's bytes are counted, once its first allocation decided it.
     static COUNTED: Cell<Option<bool>> = const { Cell::new(None) };
-    /// The allocations this thread made.
     static CALLS: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -66,10 +63,9 @@ impl Counting {
         self.live.load(Ordering::Relaxed)
     }
 
-    /// Count the peak again from what is live now, which this returns. The peak falls to the
-    /// floor before `live` is read, and takes it by `fetch_max`: an allocation of another thread
-    /// after the fall raises the peak past it, where a store of `live` read first would
-    /// overwrite a higher peak set between the read and the store.
+    /// Counts the peak again from what is live now, which this returns. The peak falls to the
+    /// floor before `live` is read, by `fetch_max`: another thread's allocation after the
+    /// fall raises the peak past it, where a store of an earlier `live` would overwrite it.
     pub(crate) fn restart_peak(&self) -> isize {
         self.peak.store(isize::MIN, Ordering::Relaxed);
         let live = self.live();
@@ -81,7 +77,6 @@ impl Counting {
         self.peak.load(Ordering::Relaxed)
     }
 
-    /// The allocations the calling thread makes running `run`.
     pub(crate) fn calls(&self, run: impl FnOnce() -> f64) -> usize {
         CALLS.with(|calls| calls.set(0));
         black_box(run());
@@ -105,8 +100,8 @@ unsafe impl GlobalAlloc for Counting {
         unsafe { System.dealloc(pointer, layout) }
     }
 
-    /// The new block counts before the old one goes: a block that moves is copied while
-    /// both are held.
+    /// The new block counts before the old one goes: a moved block is copied while both are
+    /// held.
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         self.grow(new_size);
         self.shrink(layout.size());

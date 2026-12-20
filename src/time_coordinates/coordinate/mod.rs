@@ -13,7 +13,6 @@ use crate::time_coordinates::scale::{Scale, ScaleKind};
 pub struct Coordinate {
     /// Modified Julian Date in [`Coordinate::scale`].
     pub mjd: Mjd,
-    /// Time scale associated with the MJD.
     pub scale: Scale,
 }
 

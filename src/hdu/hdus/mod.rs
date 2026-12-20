@@ -15,21 +15,19 @@ use crate::header_model::keywords;
 use crate::header_model::record_name::RecordName;
 use crate::reader::source::Source;
 
-/// The HDUs of a file in file order, as a scan of its headers finds them: the one list
-/// the reader and the editor select from.
+/// The HDUs of a file in file order, as a scan of its headers finds them; the reader and the
+/// editor select from it.
 #[derive(Debug)]
 pub(crate) struct Hdus {
     hdus: Vec<Hdu>,
-    /// The error of the header after the last HDU, which ended the list there.
     defect: Option<Arc<FitsError>>,
 }
 
 impl Hdus {
-    /// Scan the whole HDU sequence of `source`, parsing every header and recording the
-    /// byte range of each data unit — without reading any data. A header after the
-    /// primary that does not read ends the list and is kept as its defect, as cfitsio and
-    /// astropy keep the HDUs before it; a bad primary, or a source that fails to read,
-    /// fails the scan.
+    /// Scan the HDU sequence of `source`, parsing every header and recording each data unit's
+    /// byte range, reading no data. A header after the primary that does not read ends the list
+    /// and is kept as its defect, as cfitsio and astropy keep the HDUs before it; a bad primary,
+    /// or a source that fails to read, fails the scan.
     pub(crate) fn scan<S: Source>(source: &mut S) -> Result<Self> {
         let mut hdus = Vec::new();
         let mut scan = Scan { source, offset: 0 };
@@ -49,7 +47,6 @@ impl Hdus {
         Ok(Self { hdus, defect })
     }
 
-    /// The error of the header that ended the list, when one did.
     pub(crate) fn defect(&self) -> Option<&FitsError> {
         self.defect.as_deref()
     }
@@ -62,7 +59,6 @@ impl Hdus {
         self.hdus.iter()
     }
 
-    /// The last HDU: a scan finds a primary at least.
     pub(crate) fn last(&self) -> &Hdu {
         self.hdus.last().expect("a scan finds a primary HDU")
     }
@@ -102,13 +98,11 @@ impl Hdus {
         }
     }
 
-    /// Every HDU that holds an image array, as [`Hdu::is_image`] judges it.
     pub(crate) fn images(&self) -> impl Iterator<Item = &Hdu> + '_ {
         self.hdus.iter().filter(|hdu| hdu.is_image())
     }
 
-    /// Put `hdu` in the place of the HDU of its index, as an edit of its header leaves
-    /// it.
+    /// Replace the HDU at `hdu`'s index, as an edit of its header leaves it.
     pub(crate) fn replace(&mut self, hdu: Hdu) {
         let index = hdu.index;
         self.hdus[index] = hdu;
@@ -132,19 +126,18 @@ impl<'a> IntoIterator for &'a Hdus {
     }
 }
 
-/// Outcome of scanning for the next header unit.
 #[derive(Debug)]
 enum NextHeader {
-    /// A complete header unit terminated by an `END` card.
-    Found { bytes: Vec<u8>, sum: u32 },
-    /// Clean end of stream at a block boundary — no more HDUs.
+    Found {
+        bytes: Vec<u8>,
+        sum: u32,
+    },
+    /// A clean end of stream at a block boundary.
     End,
-    /// Trailing bytes carrying no `END`: special records (§3.5) or a trailing
-    /// partial / fill block (§3.6). Disregarded after the last HDU.
+    /// Trailing bytes with no `END`: special records (§3.5) or a partial or fill block (§3.6).
     Trailing,
 }
 
-/// A header scan's cursor: the source, and the offset the next header unit starts at.
 #[derive(Debug)]
 struct Scan<'a, S> {
     source: &'a mut S,
@@ -152,8 +145,7 @@ struct Scan<'a, S> {
 }
 
 impl<S: Source> Scan<'_, S> {
-    /// The HDU of index `index`, the next one in the file, and the scan moved past its
-    /// data unit; `None` past the last HDU.
+    /// The next HDU, of index `index`, moving the scan past its data unit; `None` past the last.
     fn next_hdu(&mut self, index: usize) -> Result<Option<Hdu>> {
         let NextHeader::Found { bytes, sum } = self.next_header(HduPosition::of_index(index))?
         else {
@@ -169,27 +161,22 @@ impl<S: Source> Scan<'_, S> {
             .data_offset
             .checked_add(hdu.padded_data_bytes())
             .ok_or(FitsError::DataUnitOverflow)?;
-        // Skip past the data unit to the next header. Clamp at the source end so a
-        // declared unit larger than the file just ends the scan (the HDU is still
-        // recorded; a later read bounds-checks it).
+        // Clamp at the source end so a declared unit larger than the file just ends the scan; the
+        // HDU is still recorded, and a later read bounds-checks it.
         self.offset = next.min(self.source.size());
         Ok(Some(hdu))
     }
 
-    /// Read one header unit at the offset, block by block, until one carries `END`. Blocks
-    /// come through [`Source::read_append`], one copy from a stream, so the same scan
-    /// drives seeking and in-memory sources.
+    /// Read one header unit at the offset, block by block, until one carries `END`, through
+    /// [`Source::read_append`] so one scan drives seeking and in-memory sources.
     fn next_header(&mut self, position: HduPosition) -> Result<NextHeader> {
         let size = self.source.size();
-        // Most headers are one block: one allocation for the common case.
         let mut bytes = Vec::with_capacity(BLOCK_SIZE);
         let mut sum = 0;
         loop {
             match size - self.offset {
-                // Clean end at a block boundary.
                 0 if bytes.is_empty() => return Ok(NextHeader::End),
-                // Once a valid SIMPLE/XTENSION prefix was seen, EOF before END is a
-                // malformed header rather than ignorable trailing content.
+                // After a valid SIMPLE/XTENSION prefix, EOF before END is a malformed header.
                 0 => return Err(FitsError::UnexpectedEof),
                 // A sub-block remnant before any header is trailing content (§3.6).
                 avail if avail < BLOCK_SIZE as u64 && bytes.is_empty() => {

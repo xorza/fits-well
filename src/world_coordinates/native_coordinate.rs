@@ -1,5 +1,4 @@
-//! [`NativeCoordinate`]: a point on the native sphere, between the rotation and the
-//! projection.
+//! [`NativeCoordinate`]: a point on the native sphere, between rotation and projection.
 
 use crate::libm_ext::Libm;
 use crate::world_coordinates::angle;
@@ -16,8 +15,8 @@ pub(super) struct NativeCoordinate {
 }
 
 impl NativeCoordinate {
-    /// The point at longitude `phi` and latitude `theta`, both degrees: exact at the
-    /// poles and on the equator.
+    /// The point at longitude `phi` and latitude `theta`, both degrees; exact at the poles and
+    /// on the equator.
     pub(super) fn from_degrees(phi: f64, theta: f64) -> Self {
         debug_assert!((-90.0..=90.0).contains(&theta), "a latitude: {theta}");
         Self {

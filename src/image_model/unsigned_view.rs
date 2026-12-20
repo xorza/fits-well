@@ -5,10 +5,9 @@ use std::ops::Range;
 use crate::image_model::unsigned_data::UnsignedData;
 use crate::image_model::unsigned_element::UnsignedElement;
 
-/// Borrowed unsigned values, the twin of [`UnsignedData`] as
-/// [`ColumnView`](crate::table::ColumnView) is of
-/// [`ColumnData`](crate::table::ColumnData): what [`UnsignedData::view`] lends, and one
-/// row of [`ColumnReader::vla_unsigned`](crate::table::ColumnReader::vla_unsigned).
+/// Borrowed unsigned values, the twin of [`UnsignedData`] as [`ColumnView`](crate::table::ColumnView)
+/// is of [`ColumnData`](crate::table::ColumnData): what [`UnsignedData::view`] lends and a row
+/// of [`ColumnReader::vla_unsigned`](crate::table::ColumnReader::vla_unsigned) holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UnsignedView<'a> {
     I8(&'a [i8]),
@@ -63,7 +62,6 @@ impl<'a> UnsignedView<'a> {
         }
     }
 
-    /// The values in `range`.
     #[must_use]
     pub fn slice(self, range: Range<usize>) -> Self {
         match self {
@@ -74,7 +72,6 @@ impl<'a> UnsignedView<'a> {
         }
     }
 
-    /// The values, owned.
     pub fn to_data(&self) -> UnsignedData {
         match self {
             Self::I8(values) => UnsignedData::I8(values.to_vec()),

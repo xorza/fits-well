@@ -5,16 +5,14 @@ use crate::bintable::schema::Schema;
 use crate::compression::decode::tile_index::TileIndex;
 use crate::fits_error::Result;
 
-/// The tile indexes of the compressed images a reader opened, a slot for each HDU up to the
-/// last one opened: each read when its image first opens and kept for every later handle on
-/// it, so a handle on one image never makes another read its index again.
+/// The tile indexes of the compressed images a reader opened, a slot per HDU, each read when
+/// its image first opens and kept for later handles.
 #[derive(Debug, Default)]
 pub(crate) struct TileIndexes {
     slots: Vec<Option<TileIndex>>,
 }
 
-/// The index of the image a handle opened, and the heap of every index the reader holds,
-/// which stays as it is while the handle borrows them.
+/// The index of the image a handle opened, and the heap bytes of every index the reader holds.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct LoadedIndex<'a> {
     pub(crate) index: &'a TileIndex,
@@ -22,8 +20,7 @@ pub(crate) struct LoadedIndex<'a> {
 }
 
 impl TileIndexes {
-    /// The index of the container of HDU `hdu`, which `schema` describes and `read_rows`
-    /// appends to the buffer it is given: read now unless it is held already.
+    /// The index of HDU `hdu`'s container, read through `read_rows` unless already held.
     pub(crate) fn load(
         &mut self,
         hdu: usize,
@@ -46,7 +43,6 @@ impl TileIndexes {
         })
     }
 
-    /// The heap the indexes hold, with their own slots.
     fn heap_bytes(&self) -> usize {
         self.slots.capacity() * size_of::<Option<TileIndex>>()
             + self

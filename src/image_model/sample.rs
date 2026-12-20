@@ -5,13 +5,10 @@ use crate::image_model::bitpix::Bitpix;
 use crate::image_model::data::Data;
 use crate::image_model::view::View;
 
-/// One of the six sample types that `BITPIX` names (§4.4.1.1), in host order: what a
-/// [`View`] and a [`Data`] hold. Sealed: exactly `u8`, `i16`, `i32`, `i64`, `f32` and
-/// `f64` implement it. A caller generic over the type takes `T: Sample` and converts
-/// with the std traits: `View::from`, `Data::from`, `<&[T]>::try_from(view)` and
-/// `Vec::<T>::try_from(data)`.
+/// One of the six sample types that `BITPIX` names (§4.4.1.1), in host order: what a [`View`]
+/// and a [`Data`] hold. Sealed: exactly `u8`, `i16`, `i32`, `i64`, `f32` and `f64` implement
+/// it. A caller generic over the type takes `T: Sample` and converts with the std traits.
 pub trait Sample: sealed::Raw + Copy + Send + Sync + 'static {
-    /// The `BITPIX` of the type.
     const BITPIX: Bitpix;
 }
 
@@ -19,8 +16,6 @@ pub(crate) mod sealed {
     use crate::image_model::data::Data;
     use crate::image_model::view::View;
 
-    /// The sample operations the crate's loops share.
-    ///
     /// # Safety
     ///
     /// Implementors must be plain-data scalars with no invalid bit patterns and an
@@ -34,29 +29,23 @@ pub(crate) mod sealed {
     pub unsafe trait Raw: Copy + Default + PartialEq {
         fn view(samples: &[Self]) -> View<'_>;
 
-        /// The samples of `view` when they are of this type.
         fn of(view: View<'_>) -> Option<&[Self]>;
 
         fn data(samples: Vec<Self>) -> Data;
 
-        /// The samples of `data` when they are of this type, and `data` back otherwise.
         fn of_data(data: Data) -> Result<Vec<Self>, Data>;
 
-        /// The value as an `f64`: exact for every type, but for an `i64` past 2⁵³,
-        /// which rounds to the nearest.
+        /// The value as an `f64`: exact for every type but an `i64` past 2⁵³, which rounds.
         fn to_f64(self) -> f64;
 
-        /// `value` as this type when it holds integers and `value` is one of them;
-        /// `None` for a float, whose undefined values are `NaN`, not a `BLANK`.
+        /// `value` as this type when it holds integers and `value` is one of them; `None` for
+        /// a float, whose undefined values are `NaN`.
         fn integer(value: i64) -> Option<Self>;
 
-        /// Decode the big-endian `src`, `size_of::<Self>()` bytes a value, into `dst`.
         fn decode_be(src: &[u8], dst: &mut [Self]);
 
-        /// Append `values`, big-endian, to `out`.
         fn extend_be(values: &[Self], out: &mut Vec<u8>);
 
-        /// Turn `values`, which hold stored big-endian samples, host-endian, in place.
         fn swap_be_in_place(values: &mut [Self]);
 
         /// Append the big-endian samples `src` to `out`, host-endian, with no fill of its

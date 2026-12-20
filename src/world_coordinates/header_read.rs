@@ -7,13 +7,13 @@ use crate::header_model::Header;
 use crate::header_model::value::Value;
 use crate::keyword::Keyword;
 
-/// The largest `m` of a `PVi_m` keyword, two digits (§8.2). A table WCS translates
-/// the whole range into image keywords, so each reader of the parameters finds every
-/// one it takes: a projection's 0 to 20 and TPV's 0 to 39.
+/// The largest `m` of a `PVi_m` keyword, two digits (§8.2). A table WCS translates the whole
+/// range into image keywords, so each reader finds every `m` it takes: a projection's 0 to 20
+/// and TPV's 0 to 39.
 pub(super) const MAX_PARAMETER_INDEX: usize = 99;
 
-/// The per-axis `CRVALia`, `CRPIXia` and `CDELTia` of a description, each absent card
-/// at its default: 0, 0 and 1 (§8.1).
+/// The per-axis `CRVALia`, `CRPIXia` and `CDELTia`, each absent card at its default: 0, 0, 1
+/// (§8.1).
 #[derive(Debug)]
 pub(super) struct AxisValues {
     pub(super) crval: Vec<f64>,
@@ -105,8 +105,8 @@ pub(super) fn axis_count(value: i64, keyword: Keyword) -> Result<usize> {
     Ok(count)
 }
 
-/// The first of two keywords that carries a real value — the shape every
-/// long/short and primary/`PVi_m` keyword alternative takes.
+/// The first of two keywords that carries a real value, the shape of every long/short and
+/// primary/`PVi_m` alternative.
 pub(super) fn first_real(
     header: &Header,
     first: impl Into<Option<Keyword>>,
@@ -118,9 +118,8 @@ pub(super) fn first_real(
     }
 }
 
-/// The value of `keyword`; `None` when the card is absent, or when there is no keyword,
-/// as where a wide axis or column number makes a formatted name longer than a keyword,
-/// and so no card can hold it.
+/// The value of `keyword`; `None` when the card is absent or there is no keyword, as when a
+/// wide axis or column number makes a formatted name longer than a keyword can be.
 pub(super) fn value(header: &Header, keyword: impl Into<Option<Keyword>>) -> Option<&Value> {
     header
         .get(keyword.into()?)

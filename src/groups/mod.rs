@@ -1,9 +1,8 @@
 //! Random-groups primary array (§6) — read only.
 //!
-//! A legacy structure (radio interferometry `uv` data): `GROUPS = T`, `NAXIS1 =
-//! 0`, and the data is `GCOUNT` groups, each `PCOUNT` parameters followed by an
-//! array of `NAXIS2 × … × NAXISm` elements. Per "once FITS, always FITS" this is
-//! decoded but never written.
+//! A legacy structure (radio interferometry `uv` data): `GROUPS = T`, `NAXIS1 = 0`, and
+//! `GCOUNT` groups of `PCOUNT` parameters then an array of `NAXIS2 × … × NAXISm` elements.
+//! Per "once FITS, always FITS" it is decoded but never written.
 
 use crate::fits_error::FitsError;
 use crate::fits_error::Indexed;
@@ -15,10 +14,9 @@ use crate::image_model::physical_sample::PhysicalSample;
 use crate::image_model::scaling::Scaling;
 use crate::image_model::view::View;
 
-/// The last parameter a `PTYPEn`/`PSCALn`/`PZEROn` keyword can describe: each root
-/// is five characters, which leaves three digits of an eight-character keyword. A
-/// later parameter is legal (§6.1.1 does not bound `PCOUNT`) but has no keyword, so
-/// it takes the defaults: no name, `PSCALn = 1`, `PZEROn = 0`.
+/// The last parameter a `PTYPEn`/`PSCALn`/`PZEROn` keyword can describe: each root is five
+/// characters, leaving three digits of an eight-character keyword. A later parameter is legal
+/// (§6.1.1 does not bound `PCOUNT`) and takes the defaults: no name, `PSCALn = 1`, `PZEROn = 0`.
 const LAST_DESCRIBED_PARAMETER: usize = 999;
 
 /// A decoded random-groups primary array.
@@ -27,8 +25,7 @@ pub struct RandomGroups {
     /// `PTYPEn` names of the first `min(pcount, 999)` parameters, in order; `None` where
     /// the keyword is absent or empty.
     parameter_names: Vec<Option<String>>,
-    /// The per-group array shape (`NAXIS2..NAXISm`; the `NAXIS1` zero sentinel is
-    /// dropped).
+    /// The per-group array shape (`NAXIS2..NAXISm`), without the `NAXIS1` zero sentinel.
     group_shape: Vec<usize>,
     gcount: usize,
     pcount: usize,
@@ -40,38 +37,32 @@ pub struct RandomGroups {
     samples: Data,
 }
 
-/// Immutable geometry and representation metadata for a random-groups array.
 #[derive(Debug, Clone, Copy)]
 pub struct RandomGroupsMetadata<'a> {
     /// `PTYPEn` names in parameter order, `None` where the keyword is absent or empty.
     /// Only the first 999 parameters have a `PTYPEn` keyword, so past that the slice is
     /// shorter than `pcount`.
     pub parameter_names: &'a [Option<String>],
-    /// Per-group array shape, with the `NAXIS1 = 0` sentinel omitted.
     pub group_shape: &'a [usize],
     pub gcount: usize,
-    /// Number of parameters preceding each group's array.
     pub pcount: usize,
-    /// Stored sample representation shared by parameters and arrays.
     pub bitpix: Bitpix,
 }
 
-/// The group parameters one `PTYPEn` name names, from [`RandomGroups::parameter`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroupParameter {
     indices: Vec<usize>,
 }
 
-/// `PSCALn`/`PZEROn` linear scaling for one group parameter
-/// (`physical = pzero + pscal · raw`).
+/// `PSCALn`/`PZEROn` scaling for one group parameter (`physical = pzero + pscal · raw`).
 #[derive(Debug, Clone, Copy)]
 struct ParamScale {
     pscal: f64,
     pzero: f64,
 }
 
-/// Exact stored values for one random group. Parameters and array samples share
-/// the HDU's `BITPIX` representation but occupy distinct borrowed slices (§6.2).
+/// Stored values of one random group: parameters and array samples in the HDU's `BITPIX`
+/// representation, in distinct slices (§6.2).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RandomGroupView<'a> {
     pub parameters: View<'a>,
@@ -89,18 +80,15 @@ impl RandomGroups {
         }
     }
 
-    /// The random groups `header` describes, of the host-endian `samples` its data unit
-    /// holds.
     pub(crate) fn from_samples(header: &Header, samples: Data) -> Result<Self> {
         let bitpix = header.bitpix()?;
         debug_assert_eq!(samples.bitpix(), bitpix, "samples of the header's BITPIX");
         let axes = header.axes()?;
-        // NAXIS1 is the zero sentinel; the per-group array spans the rest.
         let group_shape: Vec<usize> = axes.iter().skip(1).copied().collect();
         let pcount = usize::try_from(header.pcount()?).map_err(|_| FitsError::DataUnitOverflow)?;
         let gcount = usize::try_from(header.gcount()?).map_err(|_| FitsError::DataUnitOverflow)?;
-        // The Eq. 6 product: with no array axis (`NAXIS = 1`) it is the empty product
-        // `1`, as the HDU data extent counts it, not `shape_product`'s image rule of 0.
+        // The Eq. 6 product: with no array axis (`NAXIS = 1`) it is the empty product `1`, as
+        // the HDU data extent counts it, not `shape_product`'s image rule of 0.
         let array_len = group_shape
             .iter()
             .try_fold(1usize, |len, &axis| len.checked_mul(axis))
@@ -143,8 +131,7 @@ impl RandomGroups {
         })
     }
 
-    /// Elements in one group's array — `Π NAXIS2..NAXISm`, the FITS Eq. 6 product,
-    /// so `1` when there is no array axis.
+    /// Elements in one group's array, `Π NAXIS2..NAXISm` (Eq. 6); `1` with no array axis.
     pub const fn array_len(&self) -> usize {
         self.array_len
     }
@@ -166,9 +153,8 @@ impl RandomGroups {
     /// `PZEROn + PSCALn × raw`, one fused multiply-add each.
     pub fn parameters_physical_into(&self, group: usize, out: &mut Vec<f64>) -> Result<()> {
         let base = self.checked_group_base(group)?;
-        // Widen the whole parameter run once (identity scaling is a plain widening),
-        // then apply each described parameter's own `PSCALn`/`PZEROn`; a later one
-        // keeps the identity its absent keywords mean.
+        // Widen the whole parameter run once, then apply each described parameter's own
+        // `PSCALn`/`PZEROn`; a later one keeps the identity.
         let start = out.len();
         self.samples
             .view()
@@ -182,8 +168,9 @@ impl RandomGroups {
         Ok(())
     }
 
-    /// The group parameters that `name` names, resolved once (§6.3): every parameter whose
-    /// `PTYPEn` is `name`, compared without regard to case, as a column's `TTYPEn` is. Errors with [`FitsError::GroupParameterNotFound`] if none is.
+    /// The group parameters that `name` names (§6.3): every parameter whose `PTYPEn` is `name`,
+    /// compared without regard to case as a column's `TTYPEn` is. Errors with
+    /// [`FitsError::GroupParameterNotFound`] if none is.
     pub fn parameter(&self, name: &str) -> Result<GroupParameter> {
         let indices: Vec<usize> = self
             .parameter_names
@@ -204,9 +191,9 @@ impl RandomGroups {
         Ok(GroupParameter { indices })
     }
 
-    /// The physical value of `parameter` in group `group` (§6.3): when extra precision
-    /// splits one logical parameter into two or more group parameters sharing a `PTYPEn`
-    /// name, the value is the **sum** of those addends' physical values.
+    /// The physical value of `parameter` in group `group` (§6.3): when extra precision splits a
+    /// logical parameter into group parameters sharing a `PTYPEn`, the **sum** of their physical
+    /// values.
     pub fn parameter_physical(&self, group: usize, parameter: &GroupParameter) -> Result<f64> {
         let base = self.checked_group_base(group)?;
         let parameters = self.samples.view().slice(base..base + self.pcount);
@@ -259,7 +246,6 @@ pub(crate) mod internals {
     use crate::image_model::data::Data;
 
     impl RandomGroups {
-        /// The random groups `header` describes, of the stored big-endian `data`.
         pub(crate) fn from_data(header: &Header, data: &[u8]) -> Result<Self> {
             Self::from_samples(header, Data::decode(data, header.bitpix()?))
         }

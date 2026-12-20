@@ -12,7 +12,6 @@ use crate::world_coordinates::angle::UNIT_TOLERANCE;
 use crate::world_coordinates::native_coordinate::NativeCoordinate;
 use crate::world_coordinates::projection::{ProjectedCoordinate, Projection};
 
-/// A perspective projection's kernel, with its constants.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Perspective {
     Azp(Azp),
@@ -29,8 +28,8 @@ pub(super) struct Azp {
     /// From a point of projection outside the sphere (|μ| > 1), the latitude of the
     /// tangent cone sin θ = −1/μ, past which the far side is hidden (deg); else −90°.
     overlap: f64,
-    /// Whether the point of projection lies close enough to the tilted plane that its
-    /// rays meet it only on the near side of the cone through that point: |μ cos γ| < 1.
+    /// Whether |μ cos γ| < 1: the point of projection is close enough to the tilted plane that
+    /// its rays meet it only on the near side of the cone through that point.
     diverges: bool,
 }
 
@@ -44,7 +43,6 @@ pub(super) struct Szp {
     /// Within the sphere's depth range, the latitude sin θ = 1 − z_p past which no
     /// plane is seen (deg); else −90°.
     divergence: f64,
-    /// Whether the point lies outside the sphere, |μ| > 1, where a ray can graze it.
     overlaps: bool,
 }
 

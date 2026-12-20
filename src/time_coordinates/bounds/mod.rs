@@ -21,7 +21,6 @@ pub struct Bounds<'a> {
 }
 
 impl<'a> Bounds<'a> {
-    /// The bounds of `header`, whose time frame is `frame`.
     pub const fn new(header: &'a Header, frame: &'a Frame) -> Self {
         Self { header, frame }
     }

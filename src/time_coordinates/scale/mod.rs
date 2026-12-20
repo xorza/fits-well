@@ -8,7 +8,6 @@ use crate::fits_error::FitsError;
 use crate::fits_error::Result;
 use crate::header_model::{Header, keywords};
 
-/// A recognized FITS time-scale meaning.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScaleKind {
     Utc,

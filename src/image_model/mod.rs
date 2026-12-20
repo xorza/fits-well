@@ -1,13 +1,12 @@
 //! Typed image data model.
 //!
-//! FITS exposes image data on two planes: a *raw* plane (the stored samples) and a
-//! *physical* plane (`BZERO + BSCALE × raw`). The stored samples are big-endian, so
-//! a read swaps a data unit into an owned, host-endian [`Data`]
-//! and [`View::encode_into`](crate::image_model::view::View::encode_into) writes them back. When no swap is needed
-//! (`BITPIX = 8`) an in-memory reader can skip even that copy and borrow the data
-//! unit in place — see [`crate::ImageReader::view`]. The swap loops are memory-bandwidth-bound,
-//! so they lean on autovectorization rather than threads; threads serve the compute-bound
-//! tiled codecs of the `compress` module.
+//! FITS exposes image data on two planes: a *raw* plane (the stored samples) and a *physical*
+//! plane (`BZERO + BSCALE × raw`). The stored samples are big-endian, so a read swaps a data
+//! unit into an owned, host-endian [`Data`] and
+//! [`View::encode_into`](crate::image_model::view::View::encode_into) writes them back. When no
+//! swap is needed (`BITPIX = 8`) an in-memory reader can borrow the data unit in place; see
+//! [`crate::ImageReader::view`]. The swap loops are memory-bandwidth-bound, so they lean on
+//! autovectorization, not threads.
 
 #[cfg(feature = "internals")]
 pub(crate) mod bench;
@@ -35,8 +34,8 @@ use crate::image_model::scaling::Scaling;
 use crate::image_model::view::Borrowed;
 use std::ops::Range;
 
-/// Element count for an N-d `shape`: the product of the axis lengths, or `0` for
-/// an empty shape (`NAXIS = 0` ⇒ no data, not the empty-product `1`).
+/// Element count for an N-d `shape`: the product of the axis lengths, or `0` for an empty
+/// shape (`NAXIS = 0` means no data, not the empty-product `1`).
 pub(crate) fn shape_product(shape: &[usize]) -> Result<usize> {
     if shape.is_empty() || shape.contains(&0) {
         Ok(0)
@@ -57,11 +56,9 @@ pub(crate) fn check_sample_count(shape: &[usize], samples: usize) -> Result<usiz
     Ok(expected)
 }
 
-/// Validate a zero-based, half-open N-d region against `shape` and write the
-/// selected extent per axis to `selected`. The region must have the image's rank, and
-/// each range must be ordered and within its axis. Shared by the plain-image section
-/// reader and the tiled-compressed one, which apply the identical rule to the same
-/// geometry.
+/// Validate a zero-based, half-open N-d region against `shape` and write the selected extent
+/// per axis to `selected`. The region must have the image's rank, and each range must be
+/// ordered and within its axis. Shared by the plain-image and tiled-compressed section readers.
 pub(crate) fn validate_image_region(
     ranges: &[Range<usize>],
     shape: &[usize],
@@ -97,18 +94,16 @@ pub(crate) fn check_image_region(ranges: &[Range<usize>], shape: &[usize]) -> Re
     Ok(())
 }
 
-/// The `BZERO`/`TZEROn` offsets that realize the FITS unsigned-integer convention:
-/// a sign-bit flip (`2^(n-1)`), exactly representable as `f64`. Shared by the image
-/// (`BZERO`) and binary-table (`TZEROn`) unsigned paths.
+/// The `BZERO`/`TZEROn` offsets of the FITS unsigned-integer convention: a sign-bit flip
+/// (`2^(n-1)`), exactly representable as `f64`. Shared by the image and binary-table paths.
 pub(crate) const I8_OFFSET: f64 = -128.0; // −2⁷
 pub(crate) const U16_OFFSET: f64 = 32_768.0; // 2¹⁵
 pub(crate) const U32_OFFSET: f64 = 2_147_483_648.0; // 2³¹
 pub(crate) const U64_OFFSET_INTEGER: u64 = 1_u64 << 63;
 pub(crate) const U64_OFFSET: f64 = U64_OFFSET_INTEGER as f64;
 
-/// The same offsets in the integer domain. Stored and physical differ by exactly the
-/// sign bit, so the conversion is a XOR, its own inverse: one mask serves reading a stored
-/// value and storing a physical one.
+/// The same offsets in the integer domain. Stored and physical differ by exactly the sign bit,
+/// so the conversion is a XOR, its own inverse: one mask serves reading and storing.
 const I8_SIGN: u8 = 0x80;
 const U16_SIGN: u16 = 0x8000;
 const U32_SIGN: u32 = 0x8000_0000;
@@ -140,9 +135,8 @@ const fn store_u64(value: u64) -> i64 {
     (value ^ U64_SIGN).cast_signed()
 }
 
-/// An N-dimensional image: a flat, Fortran-ordered buffer (axis 0 varies
-/// fastest), the axis lengths from `NAXISn`, and the scaling map that turns its
-/// stored (raw) samples into physical values.
+/// An N-dimensional image: a flat, Fortran-ordered buffer (axis 0 varies fastest), the axis
+/// lengths from `NAXISn`, and the scaling that turns stored samples into physical values.
 #[derive(Debug, Clone)]
 pub struct Image {
     pub(crate) shape: Vec<usize>,
@@ -167,16 +161,16 @@ pub struct Metadata<'a> {
 }
 
 impl Metadata<'_> {
-    /// The effective element type the stored samples represent, resolving the unsigned
-    /// and signed-byte conventions from `BITPIX` and the [`Scaling`].
+    /// The effective element type of the stored samples, resolving the unsigned and signed-byte
+    /// conventions from `BITPIX` and the [`Scaling`].
     pub fn sample_type(&self) -> SampleType {
         SampleType::from_scaling(self.bitpix, self.scaling)
     }
 }
 
 impl Image {
-    /// An image of `shape` over `samples`, any typed vector [`Data`] accepts, with
-    /// `scaling` ([`Scaling::IDENTITY`] for none), as [`Borrowed::new`] builds a view.
+    /// An image of `shape` over `samples`, any typed vector [`Data`] accepts, with `scaling`
+    /// ([`Scaling::IDENTITY`] for none).
     pub fn new(
         shape: impl Into<Vec<usize>>,
         samples: impl Into<Data>,
@@ -192,8 +186,8 @@ impl Image {
         })
     }
 
-    /// An image a read built from the geometry its header gave, which checked the
-    /// scaling and fixed the sample count, so neither is checked again.
+    /// An image a read built from its header's geometry, which already checked the scaling and
+    /// sample count.
     pub(crate) fn of_geometry(shape: Vec<usize>, samples: Data, scaling: Scaling) -> Self {
         debug_assert!(
             check_sample_count(&shape, samples.len()).is_ok()
@@ -207,8 +201,7 @@ impl Image {
         }
     }
 
-    /// The image, borrowed: its geometry, scaling and host-endian stored samples, and
-    /// the conversions from them.
+    /// The image, borrowed: its geometry, scaling and host-endian stored samples.
     pub fn view(&self) -> Borrowed<'_> {
         Borrowed {
             shape: &self.shape,
@@ -217,27 +210,23 @@ impl Image {
         }
     }
 
-    /// The axis lengths, fastest axis first.
     pub const fn shape(&self) -> &[usize] {
         self.shape.as_slice()
     }
 
-    /// The host-endian stored samples.
     pub const fn samples(&self) -> &Data {
         &self.samples
     }
 
-    /// The map from the stored samples to physical values.
     pub const fn scaling(&self) -> Scaling {
         self.scaling
     }
 
-    /// Consume the image and return its host-endian stored samples.
     pub fn into_samples(self) -> Data {
         self.samples
     }
 
-    /// Consume the image and return its parts, with no copy of the samples.
+    /// Consume the image and return its parts without copying the samples.
     pub fn into_parts(self) -> Parts {
         let Self {
             shape,
@@ -251,9 +240,8 @@ impl Image {
         }
     }
 
-    /// Build an image storing a `u16` buffer via the FITS unsigned convention
-    /// (`BITPIX = 16`, `BZERO = 2¹⁵`, `BSCALE = 1`) — the inverse of
-    /// [`Borrowed::unsigned_into`]. The writer emits the `BZERO` keyword so it round-trips.
+    /// Build an image storing a `u16` buffer via the FITS unsigned convention (`BITPIX = 16`,
+    /// `BZERO = 2¹⁵`, `BSCALE = 1`), the inverse of [`Borrowed::unsigned_into`].
     pub fn from_u16(shape: impl Into<Vec<usize>>, data: &[u16]) -> Result<Self> {
         Self::offset_image(
             shape,
@@ -307,7 +295,6 @@ pub(crate) mod internals {
     use crate::image_model::Image;
     use crate::image_model::physical_sample::PhysicalSample;
 
-    /// The physical plane of `image`, in a new buffer.
     pub(crate) fn physical<T: PhysicalSample>(image: &Image) -> Vec<T> {
         let mut out = Vec::new();
         image.view().physical_into(&mut out);

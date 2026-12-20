@@ -5,12 +5,11 @@ use crate::image_model::scaling::Scaling;
 use crate::image_model::view::View;
 use crate::image_model::words;
 
-/// The physical element type of an array, selected by the `BITPIX` keyword.
+/// The element type of an array, selected by the `BITPIX` keyword.
 ///
-/// Note the asymmetry mandated by the standard: `BITPIX = 8` is the *only*
-/// natively unsigned integer; 16/32/64-bit are two's-complement signed. Other
-/// unsigned widths and signed bytes are faked via a `BZERO`/`TZERO` offset and
-/// are detected at the scaling layer, not here.
+/// The standard makes `BITPIX = 8` the only natively unsigned integer; 16/32/64-bit are signed.
+/// Other unsigned widths and signed bytes are a `BZERO`/`TZERO` offset, detected at the scaling
+/// layer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Bitpix {
     /// `8` — unsigned 8-bit integer (or raw character).
@@ -27,8 +26,7 @@ pub enum Bitpix {
     F64,
 }
 
-/// The type the integer `BITPIX` keyword value `code` names, the inverse of
-/// [`Bitpix::code`].
+/// The type the `BITPIX` keyword value `code` names, the inverse of [`Bitpix::code`].
 impl TryFrom<i64> for Bitpix {
     type Error = FitsError;
 
@@ -46,7 +44,6 @@ impl TryFrom<i64> for Bitpix {
 }
 
 impl Bitpix {
-    /// The integer `BITPIX` keyword value for this type.
     pub const fn code(self) -> i64 {
         match self {
             Self::U8 => 8,
@@ -58,7 +55,6 @@ impl Bitpix {
         }
     }
 
-    /// Size of a single element in bytes (`|BITPIX| / 8`).
     pub const fn elem_size(self) -> usize {
         (self.code().unsigned_abs() / 8) as usize
     }
@@ -71,8 +67,8 @@ impl Bitpix {
         !self.is_float()
     }
 
-    /// Whether this type holds the integer `value`: a `BLANK` or a `TNULLn` must be one
-    /// of its values, and a float holds none (§5.2.5, §7.3.2).
+    /// Whether this type holds the integer `value`: a `BLANK` or `TNULLn` must be one of its
+    /// values, and a float holds none (§5.2.5, §7.3.2).
     pub(crate) fn holds_integer(self, value: i64) -> bool {
         match self {
             Self::U8 => u8::try_from(value).is_ok(),
@@ -83,11 +79,9 @@ impl Bitpix {
         }
     }
 
-    /// Append the physical values of the big-endian samples `bytes` of this type to
-    /// `out`, as [`Scaling::extend_physical_be`] gives them.
-    ///
-    /// # Panics
-    /// When `bytes` is no whole number of samples: the reader sized it from the axes.
+    /// Append the physical values of the big-endian samples `bytes` of this type to `out`, as
+    /// [`Scaling::extend_physical_be`] gives them. Panics when `bytes` is no whole number of
+    /// samples.
     pub(crate) fn extend_physical_be<O: PhysicalSample>(
         self,
         bytes: &[u8],
@@ -109,8 +103,7 @@ impl Bitpix {
         }
     }
 
-    /// [`Bitpix::extend_physical_be`] over the samples of `cells`, which each hold whole
-    /// samples of this type, the type matched once for them all.
+    /// [`Bitpix::extend_physical_be`] over the samples of `cells`, the type matched once.
     pub(crate) fn extend_physical_be_cells<'a, O: PhysicalSample>(
         self,
         cells: impl Iterator<Item = &'a [u8]>,
@@ -127,8 +120,7 @@ impl Bitpix {
         }
     }
 
-    /// The first `nbytes` of the host-endian scratch `words`, which a read or the
-    /// compressed-image decoder wrote, as a view of this type.
+    /// The first `nbytes` of the host-endian scratch `words` as a view of this type.
     pub(crate) fn view_words(self, words: &[u64], nbytes: usize) -> View<'_> {
         let count = nbytes / self.elem_size();
         match self {
@@ -150,9 +142,8 @@ pub(crate) mod internals {
 
     impl Bitpix {
         /// Swap the big-endian samples `src` of this type into `words`, a `u64`-backed
-        /// (8-byte-aligned) reused scratch resized to fit, so [`Bitpix::view_words`] can
-        /// hand back typed slices over the result. `U8` needs no swap: the reader borrows
-        /// its bytes.
+        /// (8-byte-aligned) reused scratch resized to fit, so [`Bitpix::view_words`] can hand
+        /// back typed slices over it. `U8` needs no swap: the reader borrows its bytes.
         pub(crate) fn swap_into_words(self, src: &[u8], words: &mut Vec<u64>) {
             let count = src.len() / self.elem_size();
             words.resize(src.len().div_ceil(8), 0);

@@ -5,21 +5,18 @@ use crate::internals::fixture::Fixture;
 use crate::internals::samples;
 use std::assert_matches;
 
-/// The physical parameter values of `group`.
 fn parameters(groups: &RandomGroups, group: usize) -> Result<Vec<f64>> {
     let mut out = Vec::new();
     groups.parameters_physical_into(group, &mut out)?;
     Ok(out)
 }
 
-/// The physical array values of `group`.
 fn array(groups: &RandomGroups, group: usize) -> Result<Vec<f64>> {
     let mut out = Vec::new();
     groups.array_physical_into(group, &mut out)?;
     Ok(out)
 }
 
-/// The physical value of the parameter `name` names in `group`.
 fn named(groups: &RandomGroups, group: usize, name: &str) -> Result<f64> {
     groups.parameter_physical(group, &groups.parameter(name)?)
 }
@@ -51,7 +48,6 @@ fn reads_the_real_uv_random_groups() {
         ["UU--", "VV--", "WW--", "BASELINE", "DATE", "DATE"].map(|name| Some(name.to_string()))
     );
 
-    // A physical read appends to the caller's buffer, of either float type.
     let mut out = vec![-1.0];
     groups.parameters_physical_into(0, &mut out).unwrap();
     assert_eq!((out.len(), out[0]), (7, -1.0));
@@ -74,7 +70,6 @@ fn reads_the_real_uv_random_groups() {
             0.0,
         ]
     );
-    // BSCALE 1 and BZERO 0 leave the array as stored.
     assert_eq!(
         array(&groups, 0).unwrap(),
         [
@@ -94,7 +89,6 @@ fn reads_the_real_uv_random_groups() {
     );
     // §6.3: the two PTYPE='DATE' addends (indices 4, 5) sum to the logical DATE.
     assert_eq!(named(&groups, 0, "DATE").unwrap(), params[4] + params[5]);
-    // A single-occurrence name returns just that parameter; an absent name is refused.
     assert_eq!(named(&groups, 0, "BASELINE").unwrap(), params[3]);
     assert_matches!(
         named(&groups, 0, "NONE"),
@@ -120,9 +114,8 @@ fn reads_the_real_uv_random_groups() {
 
 #[test]
 fn parameter_physical_sums_addends_sharing_a_ptype() {
-    // §6.3: two group parameters share PTYPEn='DATE' (a high-precision split); the
-    // logical value is the SUM of the two addends' physical values — here both
-    // non-zero, so a "return the first addend" bug would be caught.
+    // §6.3: two group parameters share PTYPEn='DATE' (a high-precision split); the logical value
+    // is the SUM of the addends' physical values, both non-zero so "return the first" fails.
     let mut header = groups_header(-32, &[1], 2, 1);
     header
         .set_internal("PTYPE1", "DATE")
@@ -135,7 +128,6 @@ fn parameter_physical_sums_addends_sharing_a_ptype() {
     let data = samples::be(&[10.0f32, 0.5, 99.0], f32::to_be_bytes);
     let groups = RandomGroups::from_data(&header, &data).unwrap();
 
-    // Raw per-addend values stay available separately.
     assert_eq!(parameters(&groups, 0).unwrap(), vec![2_445_738.5, 0.75]);
     // Summed logical DATE = (2445728.5 + 10) + (0.25 + 0.5) = 2445739.25.
     assert_eq!(named(&groups, 0, "DATE").unwrap(), 2_445_739.25);
@@ -186,10 +178,9 @@ fn array_physical_maps_blank_to_nan_for_every_integer_bitpix() {
 
 #[test]
 fn naxis1_group_has_one_array_element_matching_data_bytes() {
-    // A `NAXIS = 1` random group (only the `NAXIS1 = 0` sentinel, no array axis) has,
-    // per Eqs. 4 and 6, PCOUNT params + an empty-product array of 1 element per
-    // group — the way `HduKind::data_bytes` sizes the unit. `array_len` must agree (1, not
-    // 0), or `from_data` refuses a unit the reader already sized as readable.
+    // A `NAXIS = 1` random group (no array axis) has, per Eqs. 4 and 6, PCOUNT params plus an
+    // empty-product array of 1 element, as `HduKind::data_bytes` sizes it. `array_len` must agree
+    // (1, not 0), or `from_data` refuses a unit the reader sized as readable.
     let mut header = groups_header(-32, &[], 1, 2);
     header.set_internal("PTYPE1", "P");
     // 2 groups × (1 param + 1 array element) = 4 floats.
@@ -275,10 +266,9 @@ fn raw_group_view_preserves_float_bit_patterns() {
     assert_eq!(samples::bits_of(f64_array), f64_bits[1..]);
 }
 
-/// A parameter past the 999th has no `PTYPEn`/`PSCALn`/`PZEROn` keyword, so it is
-/// unnamed and unscaled. 1001 byte parameters, all 0 but the last three (3, 5, 7):
-/// `PSCAL999 = 2` doubles 3 to 6 under `PTYPE999 = 'A'`, and 5 and 7 read as stored.
-/// The unnamed sum is the 998 zeros plus 5 + 7 = 12.
+/// A parameter past the 999th has no keyword, so it is unnamed and unscaled. 1001 byte
+/// parameters, all 0 but the last three (3, 5, 7): `PSCAL999 = 2` doubles 3 to 6 under
+/// `PTYPE999 = 'A'`, and 5 and 7 read as stored. The unnamed sum is 998 zeros plus 5 + 7 = 12.
 #[test]
 fn parameters_past_the_999th_take_the_keyword_defaults() {
     let mut header = groups_header(8, &[1], 1001, 1);
@@ -307,11 +297,10 @@ fn parameters_past_the_999th_take_the_keyword_defaults() {
     assert_eq!(array(&groups, 0).unwrap(), vec![9.0]);
 }
 
-/// The counts are checked against the data before anything is sized from them.
-/// With no groups the unit is empty for any `PCOUNT`, so 2⁶⁰ parameters read as
-/// zero groups with the 999 keyword slots. (2⁶³ − 1)·3 overflows a group's array,
-/// 3·2⁶² + 2⁶² = 2⁶⁴ overflows a group's length, and 4 groups of 2⁶² + 1 elements
-/// overflow the unit.
+/// The counts are checked against the data before anything is sized from them. With no groups
+/// the unit is empty for any `PCOUNT`, so 2⁶⁰ parameters read as zero groups with the 999
+/// keyword slots. (2⁶³ − 1)·3 overflows a group's array, 3·2⁶² + 2⁶² = 2⁶⁴ a group's length,
+/// and 4 groups of 2⁶² + 1 elements the unit.
 #[test]
 fn group_counts_are_checked_before_they_size_anything() {
     let huge = RandomGroups::from_data(&groups_header(8, &[1], 1 << 60, 0), &[]).unwrap();

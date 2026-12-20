@@ -28,7 +28,6 @@ pub enum ColumnView<'a> {
 }
 
 impl<'a> ColumnView<'a> {
-    /// Element count.
     pub const fn len(&self) -> usize {
         match self {
             Self::Logical(values) => values.len(),

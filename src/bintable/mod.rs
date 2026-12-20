@@ -39,17 +39,15 @@ use crate::fits_error::Result;
 /// A binary table's structure plus its data unit.
 #[derive(Debug, Clone)]
 pub struct Table {
-    /// Everything the header alone determines.
     pub(crate) schema: Schema,
-    /// The whole data unit (the `row_count * row_len` main table, then the heap and
-    /// block fill). Fixed-width reads index the main-table prefix; `P`/`Q` columns
+    /// The whole data unit: the main table, then the heap and block fill. `P`/`Q` columns
     /// follow their descriptors into the heap.
     bytes: Vec<u8>,
 }
 
 impl Table {
-    /// The table `schema` describes, over its owned data unit `data` (the main table
-    /// followed by the optional heap). Errors when the data ends before the heap does.
+    /// The table `schema` describes, over its owned data unit `data`. Errors when the data ends
+    /// before the heap does.
     pub(crate) fn new(schema: Schema, data: Vec<u8>) -> Result<Self> {
         TableView::new(&schema, &data)?;
         Ok(Self {
@@ -63,14 +61,12 @@ impl Table {
         TableView::new(&self.schema, &self.bytes).expect("`new` checked the heap extent")
     }
 
-    /// The table's structure: its row count, row width and validated columns.
     pub const fn schema(&self) -> &Schema {
         &self.schema
     }
 
-    /// A reader handle for the column `column` selects, by index or `TTYPEn` name. Errors
-    /// with [`FitsError::IndexOutOfBounds`] for an index past the last column, and with
-    /// [`FitsError::ColumnNotFound`] for a name no column carries.
+    /// A reader for the column `column` selects, by index or `TTYPEn` name. Errors with
+    /// [`FitsError::IndexOutOfBounds`] or [`FitsError::ColumnNotFound`].
     ///
     /// [`FitsError::IndexOutOfBounds`]: crate::FitsError::IndexOutOfBounds
     /// [`FitsError::ColumnNotFound`]: crate::FitsError::ColumnNotFound
@@ -92,14 +88,13 @@ pub(crate) mod internals {
     use crate::internals::cards;
 
     impl Table {
-        /// Build a table from its header and owned data unit, as the reader returns it.
         pub(crate) fn from_data(header: &Header, data: Vec<u8>) -> Result<Self> {
             Self::new(Schema::parse(header)?, data)
         }
     }
 
-    /// A minimal `BINTABLE` header for `tforms`, sized by the caller — the fixture
-    /// every read-path test builds its table from.
+    /// A minimal `BINTABLE` header for `tforms`, sized by the caller; every read-path test
+    /// builds its table from it.
     pub(crate) fn table_header(naxis1: usize, naxis2: usize, tforms: &[&str]) -> Header {
         let axes = [naxis1, naxis2].map(|length| i64::try_from(length).unwrap());
         let mut h = cards::structural(Some("BINTABLE"), 8, &axes);

@@ -112,7 +112,6 @@ fn decodes_hand_built_ascii_rows() {
         table.column(1).unwrap().raw().unwrap(),
         AsciiColumnData::Integer(vec![Some(123), Some(-45)])
     );
-    // By name, case-insensitive.
     assert_eq!(
         table.column("count").unwrap().raw().unwrap(),
         AsciiColumnData::Integer(vec![Some(123), Some(-45)])
@@ -312,7 +311,6 @@ fn table_round_trips_through_write_and_read() {
     assert_eq!(schema.column_index("x").unwrap(), Some(2));
     assert_eq!(&r.read_data_unit(1).unwrap()[..6], b"  AB  ");
     let t = r.read_ascii_table(1).unwrap();
-    // The field pads to its width of 6 and reads back as it was written.
     let AsciiColumnData::Text(names) = t.column(0).unwrap().raw().unwrap() else {
         panic!("NAME is a text column");
     };
@@ -355,10 +353,9 @@ fn table_round_trips_through_write_and_read() {
 
 #[test]
 fn signed_exponent_without_letter_parses_as_fortran_real() {
-    // §7.2.5 rule 3(a): a numeric field may be terminated by a bare '+'/'-' that
-    // introduces the exponent (no E/D letter), e.g. 3.14159-2 = 3.14159 × 10⁻².
-    // Every value is the f64 nearest the decimal the field spells, as strtod (cfitsio,
-    // astropy) reads it: `-3.0-1` is -0.3, not -3.0 · 0.1 = -0.30000000000000004.
+    // §7.2.5 rule 3(a): a bare '+'/'-' may introduce the exponent with no E/D letter:
+    // 3.14159-2 = 3.14159 × 10⁻². Values are the f64 nearest the decimal spelled, as strtod
+    // reads it: `-3.0-1` is -0.3, not -3.0 · 0.1 = -0.30000000000000004.
     let exact = |got: Option<f64>, want: f64| {
         assert_eq!(got.expect("should parse").to_bits(), want.to_bits());
     };
@@ -462,7 +459,6 @@ fn write_emits_tscal_tzero_tnull_and_round_trips() {
     );
 
     let t = r.read_ascii_table(1).unwrap();
-    // Raw stored integers, then the scaled physical plane TZERO + TSCAL·field.
     assert_eq!(
         t.column(0).unwrap().raw().unwrap(),
         AsciiColumnData::Integer(vec![Some(5), Some(10)])

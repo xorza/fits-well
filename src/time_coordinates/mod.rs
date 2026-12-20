@@ -1,13 +1,9 @@
 //! Typed time coordinates (§9).
 //!
-//! Covers FITS ISO-8601 datetimes → MJD (strict year forms and
-//! proleptic-Gregorian math), `J`/`B` epochs → MJD, declared time-scale metadata,
-//! and a [`Frame`](frame::Frame) view over a header's time keywords
-//! (`TIMESYS`, `MJDREF*`/`JDREF*`/`DATEREF`, `TIMEUNIT`, resolved
-//! `TREFPOS`/`TRPOSn`, all image/table PHASE forms, and the global
-//! `DATE-OBS`/`MJD-OBS`/`TSTART`/… set). Conversion between declared time
-//! frames requires external ephemeris and Earth-orientation data and is outside
-//! this crate.
+//! FITS ISO-8601 datetimes and `J`/`B` epochs → MJD, time-scale declarations, and a
+//! [`Frame`](frame::Frame) over a header's time keywords, the PHASE forms included. Conversion
+//! between declared time frames needs external ephemeris and Earth-orientation data and is
+//! outside this crate.
 
 pub(crate) mod axis;
 #[cfg(feature = "internals")]

@@ -4,9 +4,9 @@ use crate::image_model::bitpix::Bitpix;
 use crate::image_model::scaling::Scaling;
 use crate::image_model::{I8_OFFSET, U16_OFFSET, U32_OFFSET, U64_OFFSET};
 
-/// Which exact-integer realization of the FITS sign-bit-offset conventions a stored
-/// type carries: the tag of [`UnsignedData`], resolved by both the image (`BZERO`) and
-/// binary-table (`TZEROn`) paths.
+/// Which exact-integer realization of the FITS sign-bit-offset conventions a stored type
+/// carries: the tag of [`UnsignedData`], resolved by both the image (`BZERO`) and binary-table
+/// (`TZEROn`) paths.
 ///
 /// [`UnsignedData`]: crate::image_model::unsigned_data::UnsignedData
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,11 +17,11 @@ pub(crate) enum UnsignedKind {
     U64,
 }
 
-/// The effective element type of an image's *physical* samples, as cfitsio's image
-/// "equivalent type". `BITPIX` records only the stored width and signedness; the FITS
-/// unsigned and signed-byte conventions layer a `BZERO` offset on top (`BSCALE == 1` with
-/// `BZERO = 2^(n-1)`, or `BZERO = -128` for signed bytes). [`Borrowed::sample_type`]
-/// returns it, resolved from `BITPIX` and [`Scaling`] without touching the pixels.
+/// The effective element type of an image's *physical* samples, as cfitsio's "equivalent
+/// type". `BITPIX` records only the stored width and signedness; the unsigned and signed-byte
+/// conventions layer a `BZERO` offset on top (`BSCALE == 1` with `BZERO = 2^(n-1)`, or
+/// `BZERO = -128` for signed bytes). [`Borrowed::sample_type`] resolves it without touching
+/// the pixels.
 ///
 /// [`Borrowed::sample_type`]: crate::image::Borrowed::sample_type
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -52,8 +52,7 @@ impl SampleType {
     /// Resolve the effective type from the stored `BITPIX` and its [`Scaling`].
     ///
     /// `BSCALE == 1` with the matching sign-bit `BZERO` resolves to the unsigned (or `I8`)
-    /// type; any other scaling leaves the stored type. `BLANK` does not affect the result: it
-    /// marks null samples within a type.
+    /// type; any other scaling leaves the stored type. `BLANK` does not affect the result.
     pub fn from_scaling(bitpix: Bitpix, scaling: Scaling) -> Self {
         let offset = scaling.bscale == 1.0;
         match bitpix {
@@ -70,24 +69,20 @@ impl SampleType {
         }
     }
 
-    /// `true` for `U8`/`U16`/`U32`/`U64`.
     pub const fn is_unsigned(self) -> bool {
         matches!(self, Self::U8 | Self::U16 | Self::U32 | Self::U64)
     }
 
-    /// `true` for `F32`/`F64`.
     pub const fn is_float(self) -> bool {
         matches!(self, Self::F32 | Self::F64)
     }
 
-    /// `true` for every integer variant (signed or unsigned).
     pub const fn is_integer(self) -> bool {
         !self.is_float()
     }
 
-    /// The exact-integer realization this type denotes, or `None` when no sign-bit
-    /// offset is in play. `U8` is deliberately absent: a `BITPIX = 8` sample is
-    /// natively unsigned, so there is nothing to recover.
+    /// The exact-integer realization this type denotes, or `None` when no sign-bit offset is
+    /// in play. `U8` is absent: a `BITPIX = 8` sample is natively unsigned.
     pub(crate) const fn unsigned_kind(self) -> Option<UnsignedKind> {
         match self {
             Self::I8 => Some(UnsignedKind::I8),

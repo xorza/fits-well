@@ -20,12 +20,10 @@ impl SplitMix {
         z ^ (z >> 31)
     }
 
-    /// A draw on `[0, 1)` from the output's top 53 bits, every one exact in an `f64`.
     pub(crate) fn unit(&mut self) -> f64 {
         (self.next() >> 11) as f64 / (1u64 << 53) as f64
     }
 
-    /// A draw of a unit normal, by Box–Muller.
     pub(crate) fn gaussian(&mut self) -> f64 {
         let (u, v) = (1.0 - self.unit(), self.unit());
         (-2.0 * u.libm_ln()).sqrt() * (TAU * v).libm_cos()

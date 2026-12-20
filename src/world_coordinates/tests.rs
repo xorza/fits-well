@@ -24,7 +24,6 @@ use std::assert_matches;
 use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::projection::Projection;
 
-/// Load the WCS from the primary header of a fixture.
 #[test]
 fn parses_tan_header() {
     let w = Fixture::WcsTan.wcs();
@@ -65,13 +64,13 @@ fn pixel_to_world_matches_astropy() {
     assert_astropy_golden(&w, &TAN_GOLDEN, "TAN image");
 }
 
-/// A world coordinate holds α and δ in degrees, each rounded once, so a pixel → world
-/// → pixel round trip misses by about that rounding: an ulp of α, scaled by cos δ on the
-/// sky, and an ulp of δ, with as much again for the rotation and the projection, which
-/// each round too. The sweep covers each zenithal projection at the IRAC header's reference
-/// point, at 60°, and next to the celestial pole, at 1.2″ and at 3.6 mas a pixel, out to 20°
-/// or 1e5 pixels: next to the pole, a latitude taken by `asin` of a value next to 1 would
-/// lose every offset under a pixel at 3.6 mas, so `NativeRotation` takes it by `atan2`.
+/// A world coordinate holds α and δ in degrees, each rounded once, so a pixel → world →
+/// pixel round trip misses by about that rounding: an ulp of α scaled by cos δ, an ulp of
+/// δ, and as much again for the rotation and projection. The sweep covers each zenithal
+/// projection at the IRAC header's reference point, at 60°, and next to the celestial pole,
+/// at 1.2″ and 3.6 mas a pixel, out to 20° or 1e5 pixels. Next to the pole, `asin` of a
+/// value near 1 would lose every offset under a pixel at 3.6 mas, so `NativeRotation`
+/// takes the latitude by `atan2`.
 #[test]
 fn world_to_pixel_inverts_pixel_to_world() {
     let ulp = |value: f64| value.abs().next_up() - value.abs();
@@ -207,9 +206,8 @@ fn public_wcs_metadata_exposes_units_and_celestial_projection_pair() {
 
 #[test]
 fn planetary_solar_lonlat_axes_are_celestial() {
-    // §8.2: `yzLN`/`yzLT` (here helioprojective `HPLN`/`HPLT`) are celestial axis
-    // types; with the same projection + CRVAL they transform exactly like RA/DEC
-    // (the frame label is preserved, never converted — that is out of scope).
+    // §8.2: `yzLN`/`yzLT` (here helioprojective `HPLN`/`HPLT`) are celestial axis types
+    // that transform like RA/DEC; the frame label is kept, never converted.
     let build = |t1: &str, t2: &str| {
         let mut h = Header::new();
         h.set_internal(keywords::NAXIS, 2);
@@ -236,8 +234,8 @@ fn planetary_solar_lonlat_axes_are_celestial() {
 
 #[test]
 fn absurd_wcsaxes_is_refused() {
-    // Axis counts are untrusted; reject both bounds before they size a matrix or
-    // drive the per-axis loops. 1 and 999 are the bounds §8.2 allows.
+    // Axis counts are untrusted: reject both bounds (1 and 999, §8.2) before they size a
+    // matrix or drive the per-axis loops.
     let mut h = Header::new();
     for value in [-1, 0, 1000] {
         h.set_internal(keywords::WCSAXES, value);
@@ -254,8 +252,8 @@ fn absurd_wcsaxes_is_refused() {
         Wcs::from_header(&h, None).unwrap().description().axes.len(),
         1
     );
-    // The alternate argument selects `WCSAXESA` in each of its forms, and a letter
-    // outside A to Z is refused before any keyword is read.
+    // The alternate argument selects `WCSAXESA` in each form; a letter outside A to Z is
+    // refused before any keyword is read.
     h.set_internal("WCSAXESA", 2);
     for alt in [Some('A'), None] {
         let axes = if alt.is_some() { 2 } else { 1 };
@@ -275,9 +273,8 @@ fn absurd_wcsaxes_is_refused() {
     h.set_internal(keywords::WCSAXES, 999);
     assert_eq!(Wcs::image_axis_count(&h, Alternate::PRIMARY).unwrap(), 999);
 
-    // With no `WCSAXES` and no `NAXIS`, the highest index a keyword names counts; an
-    // index with a leading zero names no axis, as `CTYPE9` by name never finds
-    // `CTYPE009`, nor does `PC1_02` hold a cell.
+    // With no `WCSAXES` and no `NAXIS`, the highest index a keyword names counts; an index
+    // with a leading zero names no axis (`CTYPE9` never finds `CTYPE009`, nor `PC1_02`).
     let inferred = cards::header_of(&[
         ("CTYPE2", "RA---TAN".into()),
         ("CTYPE009", "DEC--TAN".into()),
@@ -296,8 +293,7 @@ fn absurd_wcsaxes_is_refused() {
     );
 }
 
-/// A celestial header at the default reference pixel, value and increment, then
-/// `keywords`.
+/// A celestial header at the default reference pixel, value and increment, then `keywords`.
 fn celestial_with(projection: &str, keywords: &[(&str, f64)]) -> Header {
     WcsHeader::celestial(projection, [0.0; 2], [0.0; 2], [1.0; 2]).image_header_with(keywords)
 }
@@ -336,8 +332,8 @@ fn impossible_pole_is_refused() {
     );
 }
 
-/// A celestial axis needs a partner of its own system; a lone one, or a pair of two
-/// systems, is not evaluated.
+/// A celestial axis needs a partner of its own system; a lone one or a mixed pair is not
+/// evaluated.
 #[test]
 fn unmatched_celestial_axes_are_unsupported() {
     for (ctypes, unsupported) in [
@@ -368,7 +364,6 @@ fn unmatched_celestial_axes_are_unsupported() {
     }
 }
 
-/// One axis of a celestial pair evaluates the projection, as the complete transform does.
 #[test]
 fn axis_world_of_a_celestial_axis_is_the_projected_value() {
     let header = celestial_with("TAN", &[("CRVAL1", 150.0), ("CRVAL2", 60.0)]);
@@ -393,9 +388,8 @@ fn axis_world_of_a_celestial_axis_is_the_projected_value() {
     }
 }
 
-/// Each axis says the unit its world coordinates come out in: degrees for a celestial
-/// axis in radians, the Table-25 default for a spectral algorithm, and the declared unit
-/// for a linear axis, spectral or not.
+/// Each axis reports its world unit: degrees for a celestial axis, the Table-25 default
+/// for a spectral algorithm, the declared unit for a linear axis.
 #[test]
 fn each_axis_names_its_world_unit() {
     let mut header = celestial_with("CAR", &[]);
@@ -424,8 +418,8 @@ fn each_axis_names_its_world_unit() {
     );
 }
 
-/// Angle units resolve through one table — SI-prefixed radians, the unprefixed sexagesimal
-/// units, numeric multipliers — and anything else is refused, never read as degrees.
+/// Angle units resolve through one table (SI-prefixed radians, unprefixed sexagesimal units,
+/// numeric multipliers); anything else is refused, never read as degrees.
 /// 1 mrad = 0.0572957795°; CDELT 1 then puts pixel 2 that far from CRVAL.
 #[test]
 fn celestial_units_resolve_or_are_refused() {
@@ -447,8 +441,8 @@ fn celestial_units_resolve_or_are_refused() {
             .set_internal("CUNIT2", unit);
         let wcs = Wcs::from_header(&header, None).unwrap();
         let world = to_world(&wcs, &[2.0, 1.0]).unwrap();
-        // The value passes through the native-to-celestial rotation, whose trigonometry
-        // leaves a few 1e-15 rad — order 1e-14 of a degree.
+        // The native-to-celestial rotation's trigonometry leaves a few 1e-15 rad, order
+        // 1e-14 of a degree.
         tolerance::assert_within(
             world[0],
             degrees,
@@ -470,8 +464,8 @@ fn celestial_units_resolve_or_are_refused() {
     }
 }
 
-/// The view reports the axes as the header declares them; the transform's own unit is
-/// what `axis_world` and the world coordinates use.
+/// The view reports the axes as the header declares them; the world coordinates use the
+/// transform's own unit.
 #[test]
 fn view_keeps_crval_in_its_declared_unit() {
     let mut header = celestial_with("TAN", &[("CRVAL1", 3600.0), ("CRVAL2", 7200.0)]);
@@ -483,8 +477,8 @@ fn view_keeps_crval_in_its_declared_unit() {
     assert_eq!((axes[0].crval, axes[0].cunit.as_str()), (3600.0, "arcsec"));
     assert_eq!((axes[1].crval, axes[1].cunit.as_str()), (7200.0, "arcsec"));
     let world = to_world(&wcs, &[0.0, 0.0]).unwrap();
-    // The reference pixel deprojects to the native pole and rotates back to CRVAL, in
-    // degrees, through a few ULP of trigonometry.
+    // Deprojecting the reference pixel and rotating back to CRVAL takes a few ULP of
+    // trigonometry.
     tolerance::assert_close(
         &world,
         &[1.0, 2.0],
@@ -496,16 +490,14 @@ fn view_keeps_crval_in_its_declared_unit() {
     );
 }
 
-/// `wcs` written by `write_into` into an empty header as its description `alt`, then read
-/// back.
 fn written_back(wcs: &Wcs, alt: Option<char>) -> Wcs {
     let mut header = Header::new();
     wcs.write_into(&mut header, alt).unwrap();
     Wcs::from_header(&header, alt).unwrap()
 }
 
-/// `b` is `a`: the same metadata, and the same world coordinate, bit for bit, or the same
-/// refusal, at 25 pixels around the reference pixel.
+/// `b` is `a`: the same metadata and world coordinate bit for bit, or the same refusal, at
+/// 25 pixels around the reference pixel.
 fn assert_same_transform(a: &Wcs, b: &Wcs, what: &str) {
     let (ma, mb) = (a.description(), b.description());
     assert_eq!(ma.axes, mb.axes, "{what}");
@@ -527,8 +519,6 @@ fn assert_same_transform(a: &Wcs, b: &Wcs, what: &str) {
     }
 }
 
-/// `write_into` gives back the same transform for every projection, a spectral cube, an
-/// alternate description, SIP and TPV.
 #[test]
 fn write_into_round_trips_every_description() {
     for projection in Projection::all() {
@@ -596,9 +586,9 @@ fn write_into_round_trips_every_description() {
 /// The matrix is written in wcslib's form: a `PC` + `CDELT` header gives back its own
 /// values, a `CD` one `PC = CD` with `CDELT = 1`, and `CROTA2 = 30°` with
 /// `CDELT = (−2e-4, 3e-4)` the `PC` it derives: `cos 30°` on the diagonal,
-/// `PC1_2 = −sin 30°·3e-4/(−2e-4) = 0.75`, `PC2_1 = sin 30°·(−2e-4)/3e-4 = −1/3`. An identity
-/// term is not written. A write replaces the description's records, so no `CD` stays
-/// beside the `PC` written, and leaves another description's records as they were.
+/// `PC1_2 = −sin 30°·3e-4/(−2e-4) = 0.75`, `PC2_1 = sin 30°·(−2e-4)/3e-4 = −1/3`. An
+/// identity term is not written. A write replaces the description's records, so no `CD`
+/// stays beside the `PC`, and leaves another description's records alone.
 #[test]
 fn write_into_writes_the_matrix_in_wcslibs_form() {
     let written = |header: &Header| {
@@ -702,11 +692,11 @@ fn rotated_sip_header() -> Header {
         .image_header()
 }
 
-/// The world coordinates of a shifted or scaled pixel through a derived WCS, against the
-/// parent's: the offsets round, and the projection carries the rounding.
+/// The world coordinates of a shifted or scaled pixel through a derived WCS match the
+/// parent's; the offsets round and the projection carries it.
 const SHIFT_ROUNDING: Tolerance = Tolerance::abs(1e-12, "the rounding of the shifted offsets");
 
-/// A crop's pixel `p − start` is the parent's pixel `p`, for TAN and for TAN with SIP;
+/// A crop's pixel `p − start` is the parent's pixel `p`, for TAN and TAN with SIP;
 /// `Region::All` gives the same WCS.
 #[test]
 fn crop_shifts_the_reference_pixel() {
@@ -742,10 +732,9 @@ fn crop_shifts_the_reference_pixel() {
     );
 }
 
-/// A bin's pixel `p'` is the parent's pixel `b·(p' − 0.5) + 0.5` on each axis: for a
-/// 2 × 2 bin of TAN, and a 2 × 3 bin of a rotated, sheared `PC` with SIP. The SIP terms of
-/// the 2 × 3 bin, worked by hand: `A_2_0 = 0.001·2²/2 = 0.002`,
-/// `A_1_1 = 0.002·2·3/2 = 0.006`, `B_0_2 = 0.003·3²/3 = 0.009`.
+/// A bin's pixel `p'` is the parent's `b·(p' − 0.5) + 0.5` on each axis, for a 2 × 2 bin of
+/// TAN and a 2 × 3 bin of a rotated, sheared `PC` with SIP. The 2 × 3 SIP terms by hand:
+/// `A_2_0 = 0.001·2²/2 = 0.002`, `A_1_1 = 0.002·2·3/2 = 0.006`, `B_0_2 = 0.003·3²/3 = 0.009`.
 #[test]
 fn bin_scales_the_pixel_axes() {
     let tan = Wcs::from_header(

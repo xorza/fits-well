@@ -17,17 +17,16 @@ pub enum CelestialReferenceFrame {
     Fk4,
     Fk4NoE,
     Gappt,
-    /// A frame this crate does not model, as the header names it, blanks trimmed: the
-    /// celestial axes read as they would in a frame it does.
+    /// A frame this crate does not model, as the header names it, blanks trimmed.
     Other(String),
 }
 
-/// Resolved celestial-frame metadata for an equatorial/ecliptic WCS.
+/// Resolved celestial-frame metadata for an equatorial or ecliptic WCS.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CelestialFrame {
-    /// `RADESYSa`, including the standard default selected from `EQUINOXa`.
+    /// `RADESYSa`, with the standard default selected from `EQUINOXa`.
     pub reference_frame: CelestialReferenceFrame,
-    /// The declared non-negative `EQUINOXa`, or `None` when omitted.
+    /// The declared non-negative `EQUINOXa`.
     pub equinox: Option<f64>,
 }
 
@@ -45,8 +44,8 @@ impl CelestialReferenceFrame {
 }
 
 impl CelestialFrame {
-    /// Resolve `RADESYSa`/`EQUINOXa` (with the legacy unsuffixed `RADECSYS`), or
-    /// `None` when neither is declared and no axis needs the frame.
+    /// Resolve `RADESYSa`/`EQUINOXa` (and the legacy unsuffixed `RADECSYS`); `None` when
+    /// neither is declared and no axis needs the frame.
     pub(super) fn from_header(
         header: &Header,
         alt: Alternate,
@@ -59,8 +58,7 @@ impl CelestialFrame {
         }
         let mut equinox =
             header_read::real(header, Keyword::fitting(format_args!("EQUINOX{alt}")))?;
-        // §8.3: `EPOCH`, primary only, is the deprecated name of `EQUINOX`, read in its
-        // absence, as wcslib's `wcspih` reads it.
+        // §8.3: `EPOCH`, primary only, is the deprecated name of `EQUINOX` (as wcslib's `wcspih`).
         if equinox.is_none() && !alt.is_alternate() {
             equinox = header_read::real(header, keywords::EPOCH)?;
         }

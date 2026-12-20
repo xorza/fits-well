@@ -176,7 +176,6 @@ fn assert_informational_header(header: &Header) {
     );
 }
 
-/// One sample of each binary-table stored type, with its `TFORMn` code.
 fn every_column_kind() -> [(char, ColumnData); 11] {
     [
         ('L', ColumnData::Logical(vec![Some(true)])),
@@ -193,7 +192,6 @@ fn every_column_kind() -> [(char, ColumnData); 11] {
     ]
 }
 
-/// A one-row column of `data`: fixed, then variable-length.
 fn fixed_and_vla(data: ColumnData) -> [WriteColumn; 2] {
     [
         WriteColumn::fixed("FIXED", data.clone(), 1),
@@ -205,7 +203,6 @@ fn fixed_and_vla(data: ColumnData) -> [WriteColumn; 2] {
     ]
 }
 
-/// One stored sample of an integer `bitpix`.
 fn integer_column_data(bitpix: Bitpix) -> ColumnData {
     match samples::ramp(bitpix, 1) {
         Data::U8(values) => ColumnData::U8(values),
@@ -216,7 +213,6 @@ fn integer_column_data(bitpix: Bitpix) -> ColumnData {
     }
 }
 
-/// The header a one-column table writes, read back.
 fn written_table_header(column: WriteColumn) -> Header {
     let file = memory::written(|w| w.write_table(&memory::binary_table(1, &[column]), None));
     let reader = file.stream();
@@ -278,9 +274,8 @@ fn writer_refuses_invalid_or_overflowing_layouts() {
         FitsError::InvalidKeywordValue { keyword, .. } if keyword == "TDIM1"
     );
 
-    // A shape whose product overflows `usize` is out-of-range for the same reason a
-    // merely-too-large one is: it cannot describe the cell's element count. The
-    // reader reports the overflow identically.
+    // A shape whose product overflows `usize` is out of range like a merely too large one; the
+    // reader reports it identically.
     let overflowing_tdim = WriteColumn::fixed("VEC", ColumnData::I32(vec![1, 2, 3, 4]), 4)
         .with_tdim(vec![usize::MAX, 2]);
     assert_matches!(
@@ -363,7 +358,7 @@ fn raw_hdu_validates_the_complete_unit_before_output() {
     assert!(writer.into_inner().into_inner().is_empty());
 }
 
-/// A sink whose write number `fail_at` fails, and every one after it succeeds.
+/// A sink whose write number `fail_at` fails; every later one succeeds.
 #[derive(Debug)]
 struct FailingSink {
     inner: Cursor<Vec<u8>>,

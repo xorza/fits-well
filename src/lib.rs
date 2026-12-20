@@ -34,11 +34,9 @@
 //! are implemented and tested — see each module's docs for its design.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
-// The README's `rust` snippets are compiled by `cargo test --doc` so they can't
-// silently drift from the API. They are `no_run` (they name on-disk files), so this
-// checks the API surface, not execution. `#[cfg(doctest)]` pulls the file in only
-// while rustdoc collects doctests, so the README's title and badges never surface in
-// the rendered crate docs and the item never exists in a normal build.
+// The README's `rust` snippets are compiled by `cargo test --doc` so they can't drift from the
+// API. They are `no_run`, so this checks the API surface, not execution. `#[cfg(doctest)]` keeps
+// the README's title and badges out of the rendered crate docs and the item out of a normal build.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]
 pub struct ReadmeDoctests;
@@ -141,36 +139,27 @@ pub mod wcs {
     //! ```
     //!
     //! The linear layer is `PC`+`CDELT`, `CD`, or legacy `CDELT`+`CROTA`, solved through
-    //! its LU factors for the reverse direction, and full `PVi_m` parameters
-    //! (φ₀/θ₀/LONPOLE/LATPOLE overrides plus per-projection params). Projections, via
-    //! the general fiducial-point pole computation: zenithal `TAN`/`SIN`/`ARC`/`STG`/
-    //! `ZEA`/`ZPN`/`AIR`, zenithal-perspective `AZP`/`SZP`, cylindrical `CAR`/`CEA`/
-    //! `MER`/`SFL`/`CYP`, all-sky `AIT`/`MOL`/`PAR`, conic `COP`/`COE`/`COD`/`COO`,
-    //! pseudoconic `BON`, polyconic `PCO`, quad-cube `TSC`/`CSC`/`QSC`, and `HEALPix`
-    //! `HPX`. Every Table-26 spectral algorithm (`F2*`/`W2*`/`V2*`/`A2*`, detector
-    //! `GRI`/`GRA`, and generic `LOG`) is evaluated in both directions. `-TAB`
-    //! coordinate arrays are resolved from their BINTABLE through
-    //! [`FitsReader::read_wcs`](crate::FitsReader::read_wcs). All are validated against
-    //! `astropy.wcs`, wcslib, or exact interpolation fixtures. The SIP polynomial (a
-    //! prior distortion of the pixel offsets) and the TPV polynomial (a sequent
-    //! distortion of the celestial intermediate coordinates) are evaluated in both
-    //! directions; [`Description::distortion`] names the one that applies.
+    //! its LU factors for the reverse direction. `PVi_m` parameters set the φ₀/θ₀/LONPOLE/LATPOLE
+    //! overrides and the per-projection parameters. Every standard celestial projection
+    //! (zenithal, cylindrical, all-sky, conic, pseudoconic, polyconic, quad-cube and `HPX`) and
+    //! every Table-26 spectral algorithm is evaluated in both directions, as are `-TAB`
+    //! coordinate arrays, resolved through
+    //! [`FitsReader::read_wcs`](crate::FitsReader::read_wcs), and the SIP and TPV distortions
+    //! ([`Description::distortion`] names the one that applies). All are validated against
+    //! `astropy.wcs`, wcslib, or exact interpolation fixtures.
     //! [`Wcs::write_into`] writes a description back into a header, in wcslib's form,
     //! and [`Wcs::crop`] and [`Wcs::bin`] derive the WCS of a cut-out or a binned image.
-    //! Convention-only `XPH`
-    //! transforms remain readable in [`Description::unsupported_axes`]; complete transforms
-    //! then return
+    //! Convention-only `XPH` transforms remain readable in [`Description::unsupported_axes`];
+    //! complete transforms return
     //! [`FitsError::UnsupportedWcsTransform`](crate::FitsError::UnsupportedWcsTransform).
     //!
     //! Binary-table WCS (Table 22) is supported for both the pixel-list
     //! ([`Wcs::from_pixel_list`]) and vector-cell ([`Wcs::from_array_column`]) forms.
     //!
-    //! Pixel↔world yields celestial coordinates in the frame the file declares;
-    //! [`Description::celestial_frame`] and [`AxisDescription::spectral_frame`] expose that typed
-    //! `RADESYS`/`EQUINOX` and spectral frame/rest metadata. Converting *between*
-    //! reference frames is astrometry beyond the FITS standard and is intentionally
-    //! out of scope. Transform methods return explicit errors for invalid projection
-    //! domains or failed iterations.
+    //! Coordinates are in the frame the file declares ([`Description::celestial_frame`],
+    //! [`AxisDescription::spectral_frame`]); converting *between* frames is astrometry beyond
+    //! the FITS standard and out of scope. Invalid projection domains and failed iterations
+    //! return errors.
 
     pub use crate::alternate::Alternate;
     pub use crate::world_coordinates::axis_description::AxisDescription;

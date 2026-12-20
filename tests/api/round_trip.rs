@@ -1,6 +1,4 @@
-//! Each feature through the public API alone: a write, then a read back with exact
-//! values. The unit tests reach the crate's privates; these show that a caller needs
-//! none of them.
+//! Each feature through the public API alone: a write, then a read back with exact values.
 
 use std::io::Cursor;
 
@@ -17,12 +15,10 @@ use fits_well::{FitsEditor, FitsReader, FitsWriter};
 
 type MemoryWriter = FitsWriter<Cursor<Vec<u8>>>;
 
-/// The bytes `write` writes into a fresh in-memory writer, with no checksums.
 fn file(write: impl FnOnce(&mut MemoryWriter) -> fits_well::Result<()>) -> Vec<u8> {
     file_by(FitsWriter::new(Cursor::new(Vec::new())), write)
 }
 
-/// The bytes `write` writes into `writer`, which sets the form (checksums, spare records).
 fn file_by(
     mut writer: MemoryWriter,
     write: impl FnOnce(&mut MemoryWriter) -> fits_well::Result<()>,
@@ -31,7 +27,6 @@ fn file_by(
     writer.into_inner().into_inner()
 }
 
-/// The 4×3 image whose sample at column x, row y is x + 10y.
 fn ramp(scaling: Scaling) -> Image {
     let samples: Vec<i16> = (0..3)
         .flat_map(|y| (0..4).map(move |x| x + 10 * y))

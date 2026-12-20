@@ -83,9 +83,8 @@ fn float_compression_preserves_scaling_across_quantized_and_fallback_tiles() {
                 "fallback tile for {bitpix:?} {cmptype}"
             );
 
-            // Tile 0 is quantized at its ZSCALE, so each sample comes back within
-            // half a step of it, plus the roundings of the dither arithmetic and,
-            // for f32, of storing the result — at most an ulp of the sample.
+            // Tile 0 is quantized at its ZSCALE: each sample is within half a step, plus the
+            // dither arithmetic's roundings and, for f32, of storing it (at most an ulp).
             let zscale = table.column("ZSCALE").unwrap().physical().unwrap()[0];
             let rounding = match bitpix {
                 Bitpix::F32 => f64::from(f32::EPSILON),
@@ -141,10 +140,9 @@ fn float_compression_preserves_scaling_across_quantized_and_fallback_tiles() {
 #[test]
 fn dither_option_sets_zquantiz_and_round_trips() {
     let image = Image::new(vec![24, 16], Data::F32(float_field()), Scaling::IDENTITY).unwrap();
-    // Each `Dither` writes its `ZQUANTIZ` keyword and decodes within half a
-    // quantization step. The three decoded planes differ pairwise, so the option is
-    // honored. A dither writes the seed of the samples' bytes as `ZDITHER0`; no dither
-    // writes none.
+    // Each `Dither` writes its `ZQUANTIZ` and decodes within half a quantization step; the
+    // three decoded planes differ pairwise. A dither writes the samples' byte-sum seed as
+    // `ZDITHER0`; no dither writes none.
     let original = float_field();
     let seed = quantize::sample_seed(FloatSamples::F32(&original));
     let mut planes = Vec::new();
@@ -189,9 +187,8 @@ fn dither_option_sets_zquantiz_and_round_trips() {
     assert_ne!(planes[1], planes[2]);
 }
 
-/// `Quantization::NONE` stores the floats themselves: a NaN's payload, a signaling NaN,
-/// ±0.0 and subnormals come back bit for bit, with `ZQUANTIZ = 'NONE'` and no scale
-/// columns or seed.
+/// `Quantization::NONE` stores the floats themselves: NaN payloads, signaling NaN, ±0.0 and
+/// subnormals come back bit for bit, with `ZQUANTIZ = 'NONE'` and no scale columns or seed.
 #[test]
 fn lossless_float_compression_round_trips_bit_for_bit() {
     let f32s: Vec<f32> = (0..24 * 16)
@@ -248,8 +245,8 @@ fn lossless_float_compression_round_trips_bit_for_bit() {
     );
 }
 
-/// The float container widens both descriptors to `Q` past the 32-bit range, as the
-/// integer one does; the layout is taken at `Q` here, as no test writes a 2 GiB heap.
+/// The float container widens both descriptors to `Q` past the 32-bit range, as the integer
+/// one does; taken at `Q` directly, as no test writes a 2 GiB heap.
 #[test]
 fn float_container_lays_out_q_descriptors() {
     let image = Image::new(vec![24, 16], float_field(), Scaling::IDENTITY).unwrap();

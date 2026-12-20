@@ -11,8 +11,8 @@ use crate::image_model::sample::Sample;
 use crate::image_model::sample_type::{SampleType, UnsignedKind};
 use crate::image_model::{U64_OFFSET, U64_OFFSET_INTEGER};
 
-/// The linear `BSCALE`/`BZERO` map from a stored value to its physical value,
-/// plus the integer `BLANK` sentinel marking undefined pixels.
+/// The linear `BSCALE`/`BZERO` map from a stored value to its physical value, plus the integer
+/// `BLANK` sentinel marking undefined pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Scaling {
     pub bscale: f64,
@@ -27,17 +27,15 @@ impl Default for Scaling {
 }
 
 impl Scaling {
-    /// Identity physical mapping: `physical = stored`, with no integer null sentinel.
     pub const IDENTITY: Self = Self {
         bscale: 1.0,
         bzero: 0.0,
         blank: None,
     };
 
-    /// The `BSCALE`, `BZERO` and `BLANK` that `header` declares for samples stored as
-    /// `bitpix`, checked as [`Scaling::validate`] checks them. A float array ignores
-    /// `BLANK`, which §5.2.5 defines for integers only, as cfitsio ignores it and
-    /// astropy warns and ignores it; its undefined values are `NaN`.
+    /// The `BSCALE`, `BZERO` and `BLANK` that `header` declares for samples stored as `bitpix`,
+    /// checked as [`Scaling::validate`] checks them. A float array ignores `BLANK` (§5.2.5
+    /// defines it for integers only), as cfitsio does; its undefined values are `NaN`.
     pub(crate) fn from_header(header: &Header, bitpix: Bitpix) -> Result<Self> {
         let scaling = Self {
             bscale: header.get_real(keywords::BSCALE)?.unwrap_or(1.0),
@@ -52,12 +50,11 @@ impl Scaling {
         Ok(scaling)
     }
 
-    /// The exact-integer realization this scaling denotes for samples stored as
-    /// `bitpix`, or `None` when it is not a sign-bit-offset convention.
+    /// The exact-integer realization this scaling denotes for samples stored as `bitpix`, or
+    /// `None` when it is not a sign-bit-offset convention.
     ///
-    /// The offset test lives in [`SampleType::from_scaling`]; this adds the null guard:
-    /// `BLANK` (a table column's `TNULLn` maps onto it) marks samples with no exact integer
-    /// value, which an unsigned view cannot represent, and `SampleType` ignores it.
+    /// Adds a null guard to [`SampleType::from_scaling`]: `BLANK` (a column's `TNULLn` maps
+    /// onto it) marks samples with no exact integer value, which an unsigned view cannot hold.
     pub(crate) fn unsigned_kind(&self, bitpix: Bitpix) -> Option<UnsignedKind> {
         if self.blank.is_some() {
             return None;
@@ -65,9 +62,8 @@ impl Scaling {
         SampleType::from_scaling(bitpix, *self).unsigned_kind()
     }
 
-    /// The physical value of one stored sample, as [`Scaling::extend_physical`] gives it,
-    /// for a decode that converts each tile as it lands; the `BLANK` and identity tests
-    /// run for each sample, a branch the data does not change.
+    /// The physical value of one stored sample, as [`Scaling::extend_physical`] gives it, for a
+    /// decode that converts each tile as it lands.
     #[cfg(feature = "compression")]
     pub(crate) fn physical<T: Sample, O: PhysicalSample>(&self) -> impl Fn(T) -> O + Sync {
         let Self {
@@ -88,11 +84,11 @@ impl Scaling {
         }
     }
 
-    /// Append the physical values of `samples` to `out`: `BZERO + BSCALE × sample`
-    /// (§3.4, §5.2.5), the samples equal to an integer `BLANK` as `NaN`, and a float's
-    /// `NaN` and infinities passed through. The affine is one fused multiply-add, the
-    /// correctly rounded `f64` of the exact value, where cfitsio rounds twice. The `BLANK`
-    /// test and the identity are decided once, outside the loop.
+    /// Append the physical values of `samples` to `out`: `BZERO + BSCALE × sample` (§3.4,
+    /// §5.2.5), samples equal to an integer `BLANK` as `NaN`, a float's `NaN` and infinities
+    /// passed through. The affine is one fused multiply-add, the correctly rounded `f64` of the
+    /// exact value, where cfitsio rounds twice. The `BLANK` and identity tests sit outside the
+    /// loop.
     pub(crate) fn extend_physical<T: Sample, O: PhysicalSample>(
         &self,
         samples: &[T],
@@ -126,9 +122,8 @@ impl Scaling {
         }
     }
 
-    /// [`Scaling::extend_physical`] straight from big-endian samples of type `T`,
-    /// decoded a block at a time in a stack buffer: no host-endian copy of the whole
-    /// run is made.
+    /// [`Scaling::extend_physical`] straight from big-endian samples of type `T`, decoded a
+    /// block at a time in a stack buffer, with no host-endian copy of the whole run.
     pub(crate) fn extend_physical_be<T: Sample, O: PhysicalSample>(
         &self,
         bytes: &[u8],
@@ -147,9 +142,9 @@ impl Scaling {
         }
     }
 
-    /// [`Scaling::extend_physical_be`] over the big-endian samples of `cells`, which each
-    /// hold whole samples: the cells' samples gather in one block, so a column of one
-    /// sample a row scales a block at a time, not a call a cell.
+    /// [`Scaling::extend_physical_be`] over the big-endian samples of `cells`, which each hold
+    /// whole samples: they gather in one block, so a column of one sample a row scales a block
+    /// at a time.
     pub(crate) fn extend_physical_be_cells<'a, T: Sample, O: PhysicalSample>(
         &self,
         cells: impl Iterator<Item = &'a [u8]>,
@@ -228,7 +223,7 @@ impl Scaling {
     }
 
     /// Whether the affine map is the identity, `BSCALE = 1` and `BZERO = 0`. `BLANK` is
-    /// a separate fact: an identity scaling with a `BLANK` still maps the null to `NaN`.
+    /// separate: an identity scaling with a `BLANK` still maps the null to `NaN`.
     pub fn is_identity(&self) -> bool {
         self.bscale == 1.0 && self.bzero == 0.0
     }

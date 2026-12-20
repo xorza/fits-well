@@ -18,7 +18,6 @@ impl TableMatrixKeyword {
         }
     }
 
-    /// The pixel-list root, in `spelling`.
     pub(super) const fn pixel_root(self, spelling: KeywordSpelling) -> &'static str {
         match (self, spelling) {
             (Self::Pc, KeywordSpelling::Full) => "TPC",

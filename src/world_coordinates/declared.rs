@@ -14,31 +14,27 @@ use crate::world_coordinates::header_read;
 use crate::world_coordinates::linear_transform::DeclaredMatrix;
 use crate::world_coordinates::spectral_frame::{SpectralFrame, SpectralReferenceFrame};
 
-/// The per-description keywords a WCS carries besides its axes and matrix, written back
-/// as they were read: the pole, the frames, and the spectral references (§8.2, §8.4).
+/// Per-description keywords carried besides the axes and matrix, written back as read (§8.2,
+/// §8.4).
 const CARRIED: [&str; 14] = [
     "WCSNAME", "LONPOLE", "LATPOLE", "RADESYS", "EQUINOX", "EPOCH", "RESTFRQ", "RESTWAV",
     "SPECSYS", "SSYSOBS", "SSYSSRC", "VELOSYS", "ZSOURCE", "VELANGL",
 ];
 
-/// The primary-only legacy spellings the reader takes for a carried keyword, as
-/// (legacy, standard) pairs: carried under the standard name, which takes an alternate
-/// letter, as wcslib writes them (`wcshdo`).
+/// Primary-only legacy spellings, as (legacy, standard) pairs: carried under the standard name,
+/// which takes an alternate letter, as wcslib writes them (`wcshdo`).
 const LEGACY: [(&str, &str); 2] = [("RADECSYS", "RADESYS"), ("RESTFREQ", "RESTFRQ")];
 
-/// The per-axis families, `{root}i`, a WCS carries besides the axes' own keywords.
 const CARRIED_AXIS: [&str; 3] = ["CNAME", "CRDER", "CSYER"];
 
-/// The per-axis families a description is made of, removed before a write.
 const AXIS_FAMILIES: [&str; 9] = [
     "CTYPE", "CUNIT", "CRVAL", "CRPIX", "CDELT", "CROTA", "CNAME", "CRDER", "CSYER",
 ];
 
-/// The `{root}i_m` families a description is made of, removed before a write.
 const PAIR_FAMILIES: [&str; 4] = ["PC", "CD", "PV", "PS"];
 
-/// A description as the header declared it: the matrix in wcslib's form, and every other
-/// record of it, its alternate letter dropped, in the order the write gives them.
+/// A description as the header declared it: the matrix in wcslib's form and every other record,
+/// alternate letter dropped, in the order the write gives them.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Declared {
     pub(super) matrix: DeclaredMatrix,
@@ -48,8 +44,6 @@ pub(super) struct Declared {
 }
 
 impl Declared {
-    /// The records of the description `alt` of `header`, of `naxis` axes, beside the
-    /// declared `matrix`.
     pub(super) fn read(
         header: &Header,
         alt: Alternate,
@@ -102,10 +96,9 @@ impl Declared {
         })
     }
 
-    /// Carry the spectral frame and rest values of the parsed model, the `frames` of each
-    /// axis, so a write holds them whatever form the header gave them in: a table WCS
-    /// reads them from its columns, not from the image keywords this description is made
-    /// of. Spectral axes of different frames have no one image form.
+    /// Carry the spectral frame and rest values of the parsed model so a write holds them
+    /// whatever form the header gave them in: a table WCS reads them from its columns, not the
+    /// image keywords. Spectral axes of different frames have no one image form.
     pub(super) fn carry_spectral(&mut self, frames: &[Option<SpectralFrame>]) {
         let mut spectral = frames.iter().flatten();
         let Some(frame) = spectral.next() else {
@@ -129,8 +122,7 @@ impl Declared {
         }
     }
 
-    /// Set the carried keyword `name`, one of [`CARRIED`], to `value`, in the order a read
-    /// gives the carried keywords.
+    /// Set the carried keyword `name`, one of [`CARRIED`], keeping the order of a read.
     fn carry(&mut self, name: &str, value: Value) {
         if let Some((_, carried)) = self.carried.iter_mut().find(|(carried, _)| carried == name) {
             *carried = value;
@@ -219,8 +211,7 @@ impl Declared {
     }
 }
 
-/// `name` without the alternate letter of `alt`: as it is for the primary description,
-/// `None` when it does not end in that letter.
+/// `name` without the alternate letter of `alt`; `None` when it does not end in that letter.
 fn stem(name: &str, alt: Alternate) -> Option<&str> {
     if alt == Alternate::PRIMARY {
         Some(name)
@@ -229,7 +220,7 @@ fn stem(name: &str, alt: Alternate) -> Option<&str> {
     }
 }
 
-/// The indices of a `{root}i_m` name (`PC1_2`, `PV2_0`); `m` may be 0, which `PV` and `PS` use.
+/// The indices of a `{root}i_m` name (`PC1_2`, `PV2_0`); `m` may be 0 for `PV` and `PS`.
 fn pair_index(stem: &str, root: &str) -> Option<[usize; 2]> {
     let (i, m) = stem.strip_prefix(root)?.split_once('_')?;
     let m = if m == "0" {
@@ -240,7 +231,6 @@ fn pair_index(stem: &str, root: &str) -> Option<[usize; 2]> {
     Some([header_read::index(i)?, m?])
 }
 
-/// Whether `name` is a record of the description `alt`.
 fn is_description_keyword(name: &str, alt: Alternate) -> bool {
     let Some(stem) = stem(name, alt) else {
         return false;

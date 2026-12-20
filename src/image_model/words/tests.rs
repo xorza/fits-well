@@ -2,8 +2,8 @@ use crate::image_model::words::*;
 
 #[test]
 fn samples_view_the_same_bytes_the_mutable_view_wrote() {
-    // Two `u64`s = 16 bytes = 4 `i32`s or 2 `f64`s. Write through the mutable
-    // view, read back through the shared one, and check the exact values.
+    // Two `u64`s = 16 bytes = 4 `i32`s or 2 `f64`s. Write through the mutable view, read back
+    // through the shared one.
     let mut words = vec![0u64; 2];
     let ints: &mut [i32] = samples_mut(&mut words, 4);
     ints.copy_from_slice(&[1, -1, i32::MAX, i32::MIN]);
@@ -12,10 +12,8 @@ fn samples_view_the_same_bytes_the_mutable_view_wrote() {
     // A shorter view of the same storage sees only its own prefix.
     assert_eq!(samples::<i32>(&words, 2), [1, -1]);
 
-    // Reinterpreting as a wider type reads the same bytes: the first `u64` holds
-    // the host-endian pair (1, -1), so as `f64` it is exactly that bit pattern.
-    // Compared as bits, not values — this particular pattern is a NaN, and no
-    // NaN compares equal to itself.
+    // Reinterpreting as a wider type reads the same bytes: the first `u64` holds the host-endian
+    // pair (1, -1), so as `f64` it is that bit pattern, compared as bits since it is a NaN.
     let wide = samples::<f64>(&words, 1);
     assert_eq!(wide[0].to_bits(), words[0]);
 }

@@ -5,7 +5,6 @@ use crate::bintable::Table;
 use crate::header_model::{Header, keywords};
 use crate::internals::raw_table::RawTable;
 
-/// The container of a tiled-compressed image of one tile row.
 #[derive(Debug)]
 pub(crate) struct OneTile {
     cmptype: String,
@@ -16,7 +15,6 @@ pub(crate) struct OneTile {
 }
 
 impl OneTile {
-    /// An image of `shape` stored as one tile of the whole shape.
     pub(crate) fn new(cmptype: &str, zbitpix: i64, shape: &[i64]) -> Self {
         Self {
             cmptype: cmptype.to_string(),
@@ -63,7 +61,6 @@ impl OneTile {
         h
     }
 
-    /// The data unit: the row, then the heap.
     pub(crate) fn data(&self) -> Vec<u8> {
         self.raw.data()
     }

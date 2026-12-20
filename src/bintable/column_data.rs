@@ -74,7 +74,6 @@ impl TryFrom<ColumnData> for BitVec {
 }
 
 impl ColumnData {
-    /// Total element count across all rows.
     pub fn len(&self) -> usize {
         self.view().len()
     }
@@ -83,7 +82,6 @@ impl ColumnData {
         self.len() == 0
     }
 
-    /// The `TFORMn` element kind the values are stored as.
     pub(crate) const fn element_kind(&self) -> ElementKind {
         match self {
             Self::Logical(_) => ElementKind::Logical,

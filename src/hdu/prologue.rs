@@ -22,9 +22,8 @@ pub(crate) enum Xtension {
     BinTable,
 }
 
-/// The structural records of an HDU's header, in the order §4.4.1 requires: the opening
-/// record, `BITPIX`, `NAXIS`, the axes, then `EXTEND` for a primary or `PCOUNT` and
-/// `GCOUNT` for an extension.
+/// The structural records of an HDU's header, in the order §4.4.1 requires: the opening record,
+/// `BITPIX`, `NAXIS`, the axes, then `EXTEND` for a primary or `PCOUNT` and `GCOUNT`.
 #[derive(Debug)]
 pub(crate) struct Prologue<'a> {
     pub(crate) opening: Opening,
@@ -35,7 +34,6 @@ pub(crate) struct Prologue<'a> {
 }
 
 impl Prologue<'_> {
-    /// A header that holds these records.
     pub(crate) fn header(&self) -> Result<Header> {
         if self.axes.len() > 999 {
             return Err(FitsError::InvalidKeywordValue {

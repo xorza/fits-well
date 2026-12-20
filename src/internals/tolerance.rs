@@ -14,7 +14,6 @@ pub(crate) struct Tolerance {
 }
 
 impl Tolerance {
-    /// The expectation itself.
     pub(crate) const EXACT: Self = Self::abs(0.0, "exact");
 
     /// At most `count` ulps of 1 × |expectation| from it: `count` × ε relative.
@@ -47,7 +46,6 @@ impl Tolerance {
     }
 }
 
-/// The largest difference between `a` and `b`, element by element.
 pub(crate) fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
     debug_assert_eq!(a.len(), b.len());
     a.iter()
@@ -56,7 +54,6 @@ pub(crate) fn max_abs_diff(a: &[f64], b: &[f64]) -> f64 {
         .fold(0.0, f64::max)
 }
 
-/// Assert that each of `got` is within `tolerance` of the same element of `want`.
 #[track_caller]
 pub(crate) fn assert_close(got: &[f64], want: &[f64], tolerance: Tolerance, context: &str) {
     assert_eq!(got.len(), want.len(), "{context}: lengths");

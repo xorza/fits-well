@@ -1,9 +1,7 @@
 //! [`Keyword`], its stack-allocated formatting, and the index of an indexed keyword.
 //!
-//! Indexed keywords (`NAXIS3`, `PV2_15`, `CD1_2`, `CTYPE1`) are looked up constantly, and
-//! `format!` would heap-allocate a `String` per lookup. A conforming keyword is at most 8
-//! bytes, so `Keyword::try_from` on `format_args!` formats it into a fixed stack buffer and
-//! checks it instead.
+//! `format!` would heap-allocate per lookup of an indexed keyword (`NAXIS3`, `PV2_15`), so
+//! `Keyword::try_from` on `format_args!` formats into a fixed 8-byte stack buffer instead.
 
 use core::fmt;
 use std::str::FromStr;
@@ -11,21 +9,18 @@ use std::str::FromStr;
 use crate::fits_error::{FitsError, Result};
 use crate::inline_name::{InlineName, NameRule};
 
-/// A FITS keyword name: 1 to 8 bytes of `A`–`Z`, `0`–`9`, `-` and `_` (§4.1.2.1),
-/// held inline, so it is `Copy` and makes no allocation.
+/// A FITS keyword name: 1 to 8 bytes of `A`–`Z`, `0`–`9`, `-` and `_` (§4.1.2.1), held inline,
+/// so it is `Copy` and makes no allocation.
 ///
-/// A keyword is checked when it is made, so a header lookup cannot miss because of the
-/// spelling of its argument. Make a constant with [`Keyword::new`], which a `const`
-/// checks at compile time; a name read at run time with `TryFrom<&str>`; and an
-/// indexed one, such as `NAXIS3`, with [`Keyword::indexed`].
+/// Checked when made, so a lookup cannot miss on the spelling of its argument. Make a constant
+/// with [`Keyword::new`], which a `const` checks at compile time; a name read at run time with
+/// `TryFrom<&str>`; an indexed one, such as `NAXIS3`, with [`Keyword::indexed`].
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Keyword {
     name: InlineName,
 }
 
 impl Keyword {
-    /// The keyword `name`.
-    ///
     /// # Panics
     /// When `name` is no FITS keyword; in a `const`, the build fails instead.
     pub const fn new(name: &str) -> Self {

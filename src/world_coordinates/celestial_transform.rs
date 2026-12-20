@@ -15,26 +15,22 @@ use crate::world_coordinates::native_rotation::NativeRotation;
 use crate::world_coordinates::projected_celestial_axes::ProjectedCelestialAxes;
 use crate::world_coordinates::projection::ProjectionParameters;
 
-/// The celestial half of a WCS once the header is resolved: which axes carry the
-/// longitude and latitude, the projection and its `PVi_m` parameters, and the
-/// native→celestial pole computed from the fiducial point.
+/// The celestial half of a resolved WCS: its axes, the projection with its `PVi_m` parameters,
+/// and the native→celestial pole.
 #[derive(Debug, Clone)]
 pub(super) struct CelestialTransform {
     pub(super) lng: usize,
     pub(super) lat: usize,
-    /// The rotation through the celestial pole computed from the fiducial point.
     pub(super) rotation: NativeRotation,
     pub(super) parameters: ProjectionParameters,
-    /// The TPV polynomials between the matrix and the projection, for a `-TPV` pair.
     pub(super) tpv: Option<Tpv>,
-    /// The projected coordinates of the fiducial point when `PVi_0a` on the longitude
-    /// axis is nonzero, which moves the projection's origin there; zero otherwise
-    /// (wcslib's `prjoff`).
+    /// The projected fiducial point when `PVi_0a` on the longitude axis is nonzero, which moves
+    /// the projection's origin there (wcslib's `prjoff`); zero otherwise.
     offset: [f64; 2],
 }
 
-/// The celestial pair a description declares: its axes, the reference point
-/// `(α₀, δ₀)` its `CRVALia` give in degrees, and what its `PVi_m` carry.
+/// The celestial pair a description declares: its axes, the reference point `(α₀, δ₀)` in
+/// degrees, and what its `PVi_m` carry.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct CelestialPair {
     pub(super) axes: ProjectedCelestialAxes,
@@ -43,8 +39,7 @@ pub(super) struct CelestialPair {
 }
 
 impl CelestialTransform {
-    /// Resolve the projection parameters of `pair` and its native→celestial pole
-    /// (CG 2002 §2.4).
+    /// Resolve the projection parameters of `pair` and its pole (CG 2002 §2.4).
     pub(super) fn from_header(
         header: &Header,
         alt: Alternate,
@@ -61,8 +56,8 @@ impl CelestialTransform {
         let tpv = (axes.distortion == Some(Distortion::Tpv))
             .then(|| Tpv::from_header(header, alt, lng, lat))
             .transpose()?;
-        // The celestial `PVi_m` are TPV terms on a `-TPV` pair, and SCAMP's leftovers
-        // beside SIP; either way they set no projection parameter, fiducial point or pole.
+        // The celestial `PVi_m` are TPV terms on a `-TPV` pair, and SCAMP's leftovers beside
+        // SIP; either way they set no projection parameter, fiducial point or pole.
         let read_pv = |keyword: Option<Keyword>| -> Result<Option<f64>> {
             match pv_meaning {
                 PvMeaning::Projection if tpv.is_none() => header_read::real(header, keyword),
@@ -78,8 +73,7 @@ impl CelestialTransform {
             }
         }
         let parameters = proj.parameters(pv)?;
-        // Fiducial point: projection default, overridable by PVi_1a/PVi_2a on the
-        // longitude axis (§8.3).
+        // Fiducial point: projection default, overridable by PVi_1a/PVi_2a (§8.3).
         let (mut phi0, mut theta0) = (0.0, proj.reference_latitude(&pv));
         if let Some(v) = read_pv(Keyword::fitting(format_args!("PV{}_1{alt}", lng + 1)))? {
             phi0 = v;
@@ -87,8 +81,8 @@ impl CelestialTransform {
         if let Some(v) = read_pv(Keyword::fitting(format_args!("PV{}_2{alt}", lng + 1)))? {
             theta0 = v;
         }
-        // LONPOLE (= PVi_3a or LONPOLEa, the `PV` form winning, as wcslib's `wcsset` reads
-        // them): default φ0 if δ0 ≥ θ0, else φ0 + 180°.
+        // LONPOLE (PVi_3a wins over LONPOLEa, as wcslib's `wcsset`): default φ0 if δ0 ≥ θ0,
+        // else φ0 + 180°.
         let phip = match read_pv(Keyword::fitting(format_args!("PV{}_3{alt}", lng + 1)))? {
             Some(value) => Some(value),
             None => header_read::real(header, Keyword::fitting(format_args!("LONPOLE{alt}")))?,
@@ -98,7 +92,7 @@ impl CelestialTransform {
         } else {
             phi0 + 180.0
         });
-        // LATPOLE (= PVi_4a or LATPOLEa): default 90°.
+        // LATPOLE (PVi_4a or LATPOLEa): default 90°.
         let thetap = match read_pv(Keyword::fitting(format_args!("PV{}_4{alt}", lng + 1)))? {
             Some(value) => Some(value),
             None => header_read::real(header, Keyword::fitting(format_args!("LATPOLE{alt}")))?,
@@ -129,8 +123,7 @@ impl CelestialTransform {
 }
 
 impl CelestialTransform {
-    /// The celestial coordinate of the pair's intermediate coordinates `(x, y)` (deg):
-    /// through TPV on a `-TPV` pair, the projection's inverse and the rotation.
+    /// The celestial coordinate of the intermediate coordinates `(x, y)` (deg).
     pub(super) fn to_world(&self, x: f64, y: f64) -> Result<CelestialCoordinate> {
         let [x, y] = self.tpv.as_ref().map_or([x, y], |tpv| tpv.forward(x, y));
         let native = self
@@ -139,11 +132,10 @@ impl CelestialTransform {
         Ok(self.rotation.to_celestial(native))
     }
 
-    /// The intermediate coordinates of the celestial coordinate `(ra, dec)` (deg), the
-    /// inverse of [`Self::to_world`]. Errors with
+    /// The intermediate coordinates of `(ra, dec)` (deg), the inverse of [`Self::to_world`].
+    /// Errors with
     /// [`FitsError::WcsWorldOutOfDomain`](crate::fits_error::FitsError::WcsWorldOutOfDomain)
-    /// for a coordinate that is not finite or whose
-    /// latitude lies past ±90°.
+    /// for a coordinate that is not finite or whose latitude lies past ±90°.
     pub(super) fn to_intermediate(&self, ra: f64, dec: f64) -> Result<[f64; 2]> {
         if !ra.is_finite() || !(-90.0 - DEGREE_TOLERANCE..=90.0 + DEGREE_TOLERANCE).contains(&dec) {
             return Err(self.parameters.projection().world_domain_error());
@@ -157,9 +149,9 @@ impl CelestialTransform {
     }
 }
 
-/// What the celestial `PVi_m` of a pair carry besides TPV terms: projection parameters,
-/// or a distortion's terms that set nothing (SCAMP's TPV terms beside SIP, which
-/// astropy drops: `wcs.py`, `_fix_scamp`).
+/// What the celestial `PVi_m` of a pair carry besides TPV terms: projection parameters, or
+/// a distortion's terms that set nothing (SCAMP's TPV terms beside SIP, which astropy drops:
+/// `wcs.py`, `_fix_scamp`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum PvMeaning {
     Projection,
@@ -184,10 +176,10 @@ mod tests {
         Wcs::from_header(&header, None).unwrap().celestial.unwrap()
     }
 
-    /// LONPOLE defaults to φ₀ when δ₀ ≥ θ₀ and to φ₀ + 180° otherwise: a zenithal
-    /// fiducial point (θ₀ = 90° > δ₀ = 30°) takes 180°, a cylindrical one (θ₀ = 0) 0°.
-    /// `PV1_3` wins over `LONPOLE`, as wcslib's `wcsset` reads them; `PV1_4` stands in for
-    /// `LATPOLE` and picks the southern pole of CAR, (45°, −60°).
+    /// LONPOLE defaults to φ₀ when δ₀ ≥ θ₀ and to φ₀ + 180° otherwise: a zenithal fiducial
+    /// point (θ₀ = 90° > δ₀ = 30°) takes 180°, a cylindrical one (θ₀ = 0) 0°. `PV1_3` wins
+    /// over `LONPOLE`; `PV1_4` stands in for `LATPOLE` and picks CAR's southern pole,
+    /// (45°, −60°).
     #[test]
     fn pole_keywords_and_their_pv_forms_set_the_rotation() {
         let pole = |projection, keywords| transform(projection, keywords).rotation.pole;
@@ -206,7 +198,6 @@ mod tests {
                 lonpole: 0.0
             }
         );
-        // `PV1_1` and `PV1_2` move the fiducial point: TAN's at θ₀ = 0 is the CAR case.
         assert_eq!(
             pole("TAN", &[("PV1_2", 0.0), ("LONPOLE", 0.0)]),
             pole("CAR", &[])
@@ -214,9 +205,9 @@ mod tests {
     }
 
     /// A nonzero `PV1_0` moves the projection's origin to the fiducial point (wcslib's
-    /// `prjoff`): CAR's fiducial moved to (φ₀, θ₀) = (10°, 20°) then maps the reference
-    /// point to the intermediate origin, where without the flag the origin is native
-    /// (0°, 0°) and the reference point projects to CAR's (x, y) = (φ₀, θ₀) = (10°, 20°).
+    /// `prjoff`): CAR's fiducial at (φ₀, θ₀) = (10°, 20°) then maps the reference point to the
+    /// intermediate origin, where without the flag the origin is native (0°, 0°) and the
+    /// reference point projects to (x, y) = (10°, 20°).
     #[test]
     fn nonzero_pv_0_moves_the_projection_origin_to_the_fiducial_point() {
         let fiducial = [("PV1_1", 10.0), ("PV1_2", 20.0)];
