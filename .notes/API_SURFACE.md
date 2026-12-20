@@ -1007,7 +1007,7 @@ image::Borrowed
         pub fn physical_into<T: PhysicalSample>(&self, out: &mut Vec<T>)
         pub fn unsigned_into(&self, out: &mut UnsignedData) -> bool
         pub fn sample_type(&self) -> SampleType
-        pub fn to_image(&self) -> Image
+        pub fn to_image(self) -> Image
 
 image::Data
     enum Data: Clone, Debug, PartialEq
@@ -1127,7 +1127,7 @@ image::UnsignedView
         pub const fn as_u32(&self) -> Option<&'a [u32]>
         pub const fn as_u64(&self) -> Option<&'a [u64]>
         pub fn slice(self, range: Range<usize>) -> Self
-        pub fn to_data(&self) -> UnsignedData
+        pub fn to_data(self) -> UnsignedData
         impl<'a, T: UnsignedElement> TryFrom<UnsignedView<'a>> for &'a [T]
 
 image::View
@@ -1148,7 +1148,7 @@ image::View
         pub const fn as_i64(&self) -> Option<&'a [i64]>
         pub const fn as_f32(&self) -> Option<&'a [f32]>
         pub const fn as_f64(&self) -> Option<&'a [f64]>
-        pub fn to_data(&self) -> Data
+        pub fn to_data(self) -> Data
         impl<'a, T: Sample> From<&'a [T]> for View<'a>
         impl<'a, T: Sample> TryFrom<View<'a>> for &'a [T]
 
@@ -1165,8 +1165,8 @@ io::ChecksumReport
     struct ChecksumReport: Clone, Copy, Debug, Eq, PartialEq
         pub datasum: ChecksumStatus
         pub checksum: ChecksumStatus
-        pub const fn is_valid(&self) -> bool
-        pub const fn has_invalid(&self) -> bool
+        pub const fn is_valid(self) -> bool
+        pub const fn has_invalid(self) -> bool
 
 io::ChecksumStatus
     enum ChecksumStatus: Clone, Copy, Debug, Eq, PartialEq
@@ -1482,7 +1482,7 @@ table::ColumnView
         pub const fn as_complex_f64(&self) -> Option<&'a [Complex<f64>]>
         pub const fn as_character(&self) -> Option<&'a [u8]>
         pub fn slice(self, range: Range<usize>) -> Self
-        pub fn to_data(&self) -> ColumnData
+        pub fn to_data(self) -> ColumnData
         impl<'a, T: ColumnElement> TryFrom<ColumnView<'a>> for &'a [T]
 
 table::DescriptorWidth

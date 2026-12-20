@@ -154,10 +154,10 @@ impl<'a> ColumnView<'a> {
     }
 
     /// The values, owned.
-    pub fn to_data(&self) -> ColumnData {
+    pub fn to_data(self) -> ColumnData {
         match self {
             Self::Logical(values) => ColumnData::Logical(values.to_vec()),
-            Self::Bit(values) => ColumnData::Bit(BitVec::from(*values)),
+            Self::Bit(values) => ColumnData::Bit(BitVec::from(values)),
             Self::U8(values) => ColumnData::U8(values.to_vec()),
             Self::I16(values) => ColumnData::I16(values.to_vec()),
             Self::I32(values) => ColumnData::I32(values.to_vec()),

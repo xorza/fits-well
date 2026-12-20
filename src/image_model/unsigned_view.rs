@@ -72,7 +72,7 @@ impl<'a> UnsignedView<'a> {
         }
     }
 
-    pub fn to_data(&self) -> UnsignedData {
+    pub fn to_data(self) -> UnsignedData {
         match self {
             Self::I8(values) => UnsignedData::I8(values.to_vec()),
             Self::U16(values) => UnsignedData::U16(values.to_vec()),

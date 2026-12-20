@@ -237,7 +237,7 @@ mod tests {
         assert_eq!(column.row(0).as_i32(), None);
         assert!(column.row(1).is_empty());
         assert_eq!(
-            column.iter().map(|row| row.to_data()).collect::<Vec<_>>(),
+            column.iter().map(ColumnView::to_data).collect::<Vec<_>>(),
             [
                 ColumnData::I16(vec![4, 5]),
                 ColumnData::I16(vec![]),

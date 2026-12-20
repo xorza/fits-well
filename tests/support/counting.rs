@@ -84,19 +84,24 @@ impl Counting {
     }
 }
 
+// SAFETY: every method returns what `System` returns for the same arguments, so `System`'s contract
+// holds.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         self.grow(layout.size());
+        // SAFETY: the caller upholds this method's `GlobalAlloc` contract, which is `System`'s.
         unsafe { System.alloc(layout) }
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         self.grow(layout.size());
+        // SAFETY: the caller upholds this method's `GlobalAlloc` contract, which is `System`'s.
         unsafe { System.alloc_zeroed(layout) }
     }
 
     unsafe fn dealloc(&self, pointer: *mut u8, layout: Layout) {
         self.shrink(layout.size());
+        // SAFETY: the caller upholds this method's `GlobalAlloc` contract, which is `System`'s.
         unsafe { System.dealloc(pointer, layout) }
     }
 
@@ -105,6 +110,7 @@ unsafe impl GlobalAlloc for Counting {
     unsafe fn realloc(&self, pointer: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         self.grow(new_size);
         self.shrink(layout.size());
+        // SAFETY: the caller upholds this method's `GlobalAlloc` contract, which is `System`'s.
         unsafe { System.realloc(pointer, layout, new_size) }
     }
 }

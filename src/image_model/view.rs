@@ -95,7 +95,7 @@ impl<'a> Borrowed<'a> {
         self.metadata().sample_type()
     }
 
-    pub fn to_image(&self) -> Image {
+    pub fn to_image(self) -> Image {
         Image {
             shape: self.shape.to_vec(),
             samples: self.samples.to_data(),
@@ -224,7 +224,7 @@ impl<'a> View<'a> {
         }
     }
 
-    pub fn to_data(&self) -> Data {
+    pub fn to_data(self) -> Data {
         match self {
             View::U8(values) => Data::U8(values.to_vec()),
             View::I16(values) => Data::I16(values.to_vec()),

@@ -22,7 +22,7 @@ pub struct ChecksumReport {
 
 impl ChecksumReport {
     /// Whether both `DATASUM` and `CHECKSUM` are present and verify.
-    pub const fn is_valid(&self) -> bool {
+    pub const fn is_valid(self) -> bool {
         matches!(
             (self.datasum, self.checksum),
             (ChecksumStatus::Valid, ChecksumStatus::Valid)
@@ -31,7 +31,7 @@ impl ChecksumReport {
 
     /// Whether `DATASUM` or `CHECKSUM` is malformed or does not match its recomputed
     /// value.
-    pub const fn has_invalid(&self) -> bool {
+    pub const fn has_invalid(self) -> bool {
         matches!(self.datasum, ChecksumStatus::Invalid)
             || matches!(self.checksum, ChecksumStatus::Invalid)
     }
