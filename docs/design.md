@@ -20,7 +20,7 @@ its doc comments show how each one works. Sources: the FITS 4.0 standard
   straight into it and swaps each 256 KiB as it lands, while the cache holds it, and a
   resident source decodes from its borrowed bytes. Refused: a staging copy, measured
   7–25 % slower from a stream, and one swap of the whole run after its read, a second
-  pass through memory, 16 % slower for a whole frame (`.notes/PERF.md`).
+  pass through memory, 16 % slower for a whole frame (`docs/PERF.md`).
 - **A stream reads adjacent ranges as one, and does not seek between them.** A
   selection's buffer grows as a `Vec` grows. Refused: a seek and an exact reservation
   for each range, which made a selection of n rows O(n²).
@@ -192,7 +192,7 @@ its doc comments show how each one works. Sources: the FITS 4.0 standard
   gives, as lumos's reader does, and each tile decodes once. Refused: the decoded tiles
   kept for the next section, a band held between calls that `view_bytes` would count,
   for a gain a caller gets by aligning: 10-row sections of 16-row HCOMPRESS tiles decode
-  2.4× the tiles of a whole read (`.notes/PERF.md`).
+  2.4× the tiles of a whole read (`docs/PERF.md`).
 - **A compressed table's tile layout is read once, when the file opens,** and a partial
   read of a table with no arrays fetches only its tiles' container rows. A table with
   arrays reads its whole container, as a tile's descriptors address the container heap.

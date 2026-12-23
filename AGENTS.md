@@ -28,8 +28,8 @@ A reader and writer for **FITS**, the standard file format of astronomy.
 
 - `docs/design.md` holds the decisions, each with the options refused and its
   source; `docs/research/` holds the facts they cite.
-- `.notes/ISSUES.md` lists the open issues; `.notes/API_SURFACE.md` lists the
-  public API (`cargo drive surface`).
+- `docs/ISSUES.md` lists the open issues; `docs/API_SURFACE.md` lists the
+  public API (`cargo surface`).
 - Each bench driver sits in a `bench.rs` beside the code it measures;
   `src/bench/mod.rs` states the rules every case follows.
 
@@ -45,8 +45,8 @@ cargo fmt --all && cargo gate-lint && cargo gate-lint-compression && cargo gate-
 Run the aliases rather than cargo with flags of your own: another flag set builds another copy of
 the crates. A filtered `cargo gate-test <name>` is the cheapest way to see an edit work. CI runs
 the same lanes on three OSes. A change to bench code adds `cargo bench-once`, and `cargo bench-all`
-runs the benches. A change to the public API also runs `cargo drive surface`, as CI compares its
-output with `.notes/API_SURFACE.md`.
+runs the benches. A change to the public API also runs `cargo surface`, as CI compares its output with
+`docs/API_SURFACE.md`.
 
 The gate builds three feature sets: all features, `compression` without `parallel`, and no codec at
 all. Code must build in each, and its tests pass in the first two.
@@ -55,7 +55,7 @@ all. Code must build in each, and its tests pass in the first two.
   names its crashes and failed tests. Its README holds the decisions it shares with its other callers.
 - **The gate is plain cargo aliases**, as palantir and Darkroom have. Refused: `cargo drive gate`,
   which leaves one repository different and makes CI build the driver first. The driver serves
-  `cargo drive surface` alone.
+  `cargo surface` alone.
 - **A manifest follows the Rust style guide's
   [Cargo.toml conventions](https://doc.rust-lang.org/nightly/style-guide/cargo.html)**: keys
   version-sorted in each section, `[package]`'s `name` and `version` first and `description` last,

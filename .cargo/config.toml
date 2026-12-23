@@ -20,3 +20,5 @@ gate-doc = 'doc --no-deps --document-private-items --all-features --keep-going -
 gate-doctest = "test --doc --no-fail-fast --all-features"
 bench-all = "bench --bench fits_well --all-features"
 bench-once = "test --bench fits_well --all-features"
+# The path, as the driver's own default is `.notes/API_SURFACE.md`.
+surface = "drive surface docs/API_SURFACE.md"

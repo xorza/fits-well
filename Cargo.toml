@@ -26,7 +26,7 @@ files, targeting the full FITS 4.0 standard.
 features = ["compression", "parallel"]
 rustdoc-args = ["--cfg", "docsrs"]
 
-# The driver serves `cargo drive surface` alone, which writes `.notes/API_SURFACE.md` for CI to
+# The driver serves `cargo surface` alone, which writes `docs/API_SURFACE.md` for CI to
 # compare with the tree; the gate is plain cargo (AGENTS.md "Verification").
 [package.metadata.drive]
 version = "0.2.7"
@@ -176,7 +176,7 @@ split-debuginfo = "unpacked"
 debug = false
 opt-level = 3
 
-# Full debug info, which `darkroom/packaging` splits out of the shipped binary.
+# Full debug info, which darkroom's packaging splits out of the shipped binary.
 [profile.release]
 codegen-units = 1
 debug = "full"
