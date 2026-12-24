@@ -125,6 +125,30 @@ fn strict_optional_getters_distinguish_absent_and_mistyped_values() {
     );
 }
 
+/// A card with a blank value field states no value of any type: every getter reads it as absent and
+/// every `require_*` as missing, while the raw value tells it from a card that is not there.
+#[test]
+fn a_value_left_undefined_reads_as_absent() {
+    let h = cards::from_card_lines(&["BUNIT   =", "ROWORDER=                    1"]);
+    assert_eq!(h.get("BUNIT").unwrap(), Some(&Value::Undefined));
+    assert_eq!(h.get_text("BUNIT").unwrap(), None);
+    assert_eq!(h.get_real("BUNIT").unwrap(), None);
+    assert_eq!(h.get_integer("BUNIT").unwrap(), None);
+    assert_eq!(h.get_logical("BUNIT").unwrap(), None);
+    assert_eq!(h.get_complex("BUNIT").unwrap(), None);
+    assert_matches!(
+        h.require_text("BUNIT"),
+        Err(FitsError::MissingKeyword { name: RecordName::Keyword(name) }) if name == "BUNIT"
+    );
+    assert_matches!(
+        h.get_text("ROWORDER"),
+        Err(FitsError::ValueTypeMismatch {
+            expected: ValueKind::Text,
+            ..
+        })
+    );
+}
+
 /// A value past `i64` is refused by name, though it reads as a real.
 #[test]
 fn integer_getters_refuse_a_value_past_their_type_by_name() {

@@ -152,7 +152,8 @@ impl Header {
         Ok(self.records[i].comment())
     }
 
-    /// Read an optional logical record; absence is `None`, a wrong type an error.
+    /// Read an optional logical record; absence, or a value left undefined, is `None`; a wrong type an
+    /// error.
     pub fn get_logical(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -162,7 +163,8 @@ impl Header {
         })
     }
 
-    /// Read an optional integer record; absence is `None`, a wrong type an error.
+    /// Read an optional integer record; absence, or a value left undefined, is `None`; a wrong type an
+    /// error.
     pub fn get_integer(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -170,7 +172,8 @@ impl Header {
         self.typed_optional(&named(name)?, ValueKind::Integer, Value::as_integer)
     }
 
-    /// Read an optional real record; absence is `None`, a wrong type an error.
+    /// Read an optional real record; absence, or a value left undefined, is `None`; a wrong type an
+    /// error.
     pub fn get_real(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -178,7 +181,8 @@ impl Header {
         self.typed_optional(&named(name)?, ValueKind::Real, Value::as_real)
     }
 
-    /// Read an optional complex record, integer or real; absence is `None`, a wrong type an error.
+    /// Read an optional complex record, integer or real; absence, or a value left undefined, is
+    /// `None`; a wrong type an error.
     pub fn get_complex(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -186,7 +190,8 @@ impl Header {
         self.typed_optional(&named(name)?, ValueKind::Complex, Value::as_complex)
     }
 
-    /// Read an optional text record; absence is `None`, a wrong type an error.
+    /// Read an optional text record; absence, or a value left undefined, is `None`; a wrong type an
+    /// error.
     pub fn get_text(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,
@@ -200,8 +205,10 @@ impl Header {
         expected: ValueKind,
         convert: impl FnOnce(&'a Value) -> Result<Option<T>>,
     ) -> Result<Option<T>> {
-        let Some(value) = self.value(name)? else {
-            return Ok(None);
+        let value = match self.value(name)? {
+            // A blank value field states no value (§4.1.2.3), so it is not one of another type.
+            None | Some(Value::Undefined) => return Ok(None),
+            Some(value) => value,
         };
         match convert(value) {
             Ok(Some(value)) => Ok(Some(value)),
@@ -230,8 +237,8 @@ impl Header {
             .ok_or(FitsError::MissingKeyword { name })
     }
 
-    /// A mandatory logical record: [`FitsError::MissingKeyword`] when it is absent,
-    /// [`FitsError::ValueTypeMismatch`] when it holds another type.
+    /// A mandatory logical record: [`FitsError::MissingKeyword`] when it is absent or its value left
+    /// undefined, [`FitsError::ValueTypeMismatch`] when it holds another type.
     pub fn require_logical(
         &self,
         name: impl TryInto<RecordName, Error: Into<FitsError>>,

@@ -82,6 +82,10 @@ its doc comments show how each one works. Sources: the FITS 4.0 standard
   unit, which every caller sliced.
 - **A `-TAB` reference selects its extension as any lookup does,** and reads it plain or
   compressed. Refused: a filter on `BINTABLE`, which missed a compressed table.
+- **A keyword whose value field is blank reads as absent** through `get_*`, and as missing through
+  `require_*`: the standard calls such a value undefined (§4.1.2.3), which states nothing to read.
+  `Header::get` tells it from an absent card. Refused: a wrong type, an error for a file that is
+  valid; cfitsio (`VALUE_UNDEFINED`) and astropy (`Undefined`) keep it apart from one too.
 - **`Ok(None)` means only that an optional value is absent.** An operation that cannot
   do what it names errors. Refused: `Ok(None)` for a miss, which a caller reads as
   absent.
