@@ -100,7 +100,7 @@ fn run_search_matches_the_first_interval_scan() {
             let (first, second) = (coordinates[position], coordinates[position + 1]);
             let usable = index.is_none_or(|index| index[position] != index[position + 1]);
             (usable && first != second && (first.min(second)..=first.max(second)).contains(&target))
-                .then(|| (position, (target - first) / (second - first)))
+                .then_some((position, (target - first) / (second - first)))
         })
     };
     let arrays: [(&[f64], Option<&[f64]>); 4] = [

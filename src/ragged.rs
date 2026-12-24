@@ -162,7 +162,7 @@ impl<T> RowValues for Vec<T> {
         T: 'a;
 
     fn len(&self) -> usize {
-        self.as_slice().len()
+        self.len()
     }
 
     fn row(&self, range: Range<usize>) -> &[T] {
