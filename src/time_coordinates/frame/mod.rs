@@ -183,7 +183,7 @@ fn resolve_split_ref(
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::fits_error::Result;
     use crate::time_coordinates::coordinate::Coordinate;
     use crate::time_coordinates::frame::Frame;

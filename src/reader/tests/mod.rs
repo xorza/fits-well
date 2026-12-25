@@ -1,6 +1,6 @@
 #[cfg(feature = "compression")]
 use crate::ascii::ascii_text::AsciiText;
-use crate::bintable::bit_vec::internals::bit_string;
+use crate::bintable::bit_vec::test_internals::bit_string;
 use crate::bintable::descriptor;
 use crate::bintable::descriptor::DescriptorWidth;
 use crate::bintable::internals::table_header;
@@ -8,7 +8,7 @@ use crate::bintable::selection::{SelectedColumn, SelectedData};
 use crate::block::padded_len;
 use crate::checksum::checksum_report::ChecksumStatus;
 #[cfg(feature = "compression")]
-use crate::compression::table::internals::mixed_columns;
+use crate::compression::table::test_internals::mixed_columns;
 #[cfg(feature = "compression")]
 use crate::compression::{Compression, CompressionConfig};
 use crate::fits_error::DescriptorField;
@@ -36,10 +36,10 @@ use crate::internals::memory;
 use crate::internals::samples;
 use crate::internals::samples::BITPIXES;
 use crate::internals::whole_column::WholeColumn;
-use crate::reader::source::internals::{CountedReader, Counting};
+use crate::reader::source::test_internals::{CountedReader, Counting};
 use crate::reader::*;
-use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::tabular::internals::{lookup_bytes, lookup_header};
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 use num_complex::Complex;
 use std::assert_matches;
 use std::io::Cursor;
@@ -70,7 +70,7 @@ fn whole_reads_stage_nothing() {
     let second = memory::read_whole(&mut f, 0);
     assert_eq!(first.shape, second.shape);
     assert_eq!(first.samples, second.samples);
-    assert!(data_source::internals::scratch(&f.data).is_empty());
+    assert!(data_source::test_internals::scratch(&f.data).is_empty());
 }
 
 /// A primary HDU with no data.

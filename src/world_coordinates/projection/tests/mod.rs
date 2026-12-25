@@ -10,14 +10,14 @@ use crate::libm_ext::Libm;
 use crate::world_coordinates::Wcs;
 use crate::world_coordinates::angle;
 use crate::world_coordinates::angle::{D2R, R2D};
-use crate::world_coordinates::internals::AstropyGolden;
-use crate::world_coordinates::internals::CEA_GOLDEN;
-use crate::world_coordinates::internals::assert_astropy_golden;
-use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::native_coordinate::NativeCoordinate;
 use crate::world_coordinates::projection::conic::{Conic, ConicKind};
-use crate::world_coordinates::projection::zenithal::{Air, evaluate_polynomial};
+use crate::world_coordinates::projection::zenithal::{Air, ZpnBranch, evaluate_polynomial};
 use crate::world_coordinates::projection::{Projection, ProjectionParameters};
+use crate::world_coordinates::test_internals::AstropyGolden;
+use crate::world_coordinates::test_internals::CEA_GOLDEN;
+use crate::world_coordinates::test_internals::assert_astropy_golden;
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 use std::assert_matches;
 use std::f64::consts::SQRT_2;
 
@@ -26,6 +26,12 @@ mod equatorial;
 mod healpix;
 mod perspective;
 mod zenithal;
+
+impl Projection {
+    fn raw_parameters(self, pv: [f64; 21]) -> ProjectionParameters {
+        self.kernel(pv, ZpnBranch::new(&pv).unwrap_or(ZpnBranch::UNUSED))
+    }
+}
 
 /// A celestial WCS and its pixel → world golden: `RA---`/`DEC--` of `projection`, CRPIX `crpix`
 /// and CDELT (−`cdelt`, `cdelt`) on both axes, and [`Projection::test_parameters`].

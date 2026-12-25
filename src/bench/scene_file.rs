@@ -5,7 +5,7 @@ use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 
 #[cfg(feature = "compression")]
-use crate::compression::half_step::assert_within_half_step;
+use crate::compression::internals::assert_within_half_step;
 #[cfg(feature = "compression")]
 use crate::compression::quantization::Quantization;
 #[cfg(feature = "compression")]

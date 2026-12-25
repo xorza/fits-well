@@ -286,7 +286,7 @@ fn tile_shape(header: &Header, dims: &[usize]) -> Result<Vec<usize>> {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::Table;
     use crate::compression::decode::decode_buffer::DecodeBuffer;
     use crate::compression::decode::tile_index::TileIndex;

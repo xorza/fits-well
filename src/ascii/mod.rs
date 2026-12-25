@@ -550,7 +550,7 @@ struct Scientific<'a> {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::ascii::{Ascii, AsciiSchema};
     use crate::fits_error::Result;
     use crate::header_model::Header;

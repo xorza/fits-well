@@ -1,11 +1,13 @@
 use crate::bintable::Table;
 use crate::bintable::element_kind::ElementKind;
-use crate::bintable::internals;
+use crate::bintable::test_internals;
 use crate::compression::decode::decode_sample::DecodeSample;
 #[cfg(feature = "parallel")]
 use crate::compression::decode::decode_wave_tile_count;
 use crate::compression::decode::tile_decoder::Overshoot;
-use crate::compression::internals::{decompress_image, fixture_mask, fixture_plane, odd_plane};
+use crate::compression::test_internals::{
+    decompress_image, fixture_mask, fixture_plane, odd_plane,
+};
 #[cfg(feature = "parallel")]
 use crate::compression::tile_geometry::TileGeometry;
 use crate::compression::*;
@@ -478,7 +480,7 @@ fn scale_and_zero_columns_of_any_number_type_read_as_doubles() {
         (3, "ZBLANK", ElementKind::F32),
     ] {
         let mut malformed = table.clone();
-        internals::set_column_kind(&mut malformed, column, kind);
+        test_internals::set_column_kind(&mut malformed, column, kind);
         assert_matches!(
             decompress_image(&h, &malformed),
             Err(FitsError::ColumnKindMismatch { column: got, expected })

@@ -1689,16 +1689,18 @@ fn unshuffle_rows(a: &mut [i64], nxtop: usize, nytop: usize, ny: usize, row_tmp:
     }
 }
 
-/// Where the fields of a stream's header lie, after its two magic bytes: `nx`, `ny`, the
-/// scale, the sum and the three plane counts (§10.4.4, the H-transform header).
 #[cfg(test)]
-pub(super) mod stream_header {
-    use std::ops::Range;
+pub(super) mod test_internals {
+    /// Where the fields of a stream's header lie, after its two magic bytes: `nx`, `ny`, the
+    /// scale, the sum and the three plane counts (§10.4.4, the H-transform header).
+    pub(crate) mod stream_header {
+        use std::ops::Range;
 
-    pub(crate) const NY: Range<usize> = 6..10;
-    pub(crate) const SCALE: Range<usize> = 10..14;
-    pub(crate) const SUM: Range<usize> = 14..22;
-    pub(crate) const PLANES: usize = 22;
+        pub(crate) const NY: Range<usize> = 6..10;
+        pub(crate) const SCALE: Range<usize> = 10..14;
+        pub(crate) const SUM: Range<usize> = 14..22;
+        pub(crate) const PLANES: usize = 22;
+    }
 }
 
 #[cfg(test)]

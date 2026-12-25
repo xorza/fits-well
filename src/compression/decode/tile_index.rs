@@ -81,7 +81,7 @@ fn main_len(schema: &Schema) -> Result<usize> {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::schema::Schema;
     use crate::bintable::table_view::TableView;
     use crate::compression::decode::tile_index::TileIndex;

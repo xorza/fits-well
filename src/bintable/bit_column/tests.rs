@@ -1,5 +1,5 @@
 use crate::bintable::Table;
-use crate::bintable::bit_vec::internals::bit_string;
+use crate::bintable::bit_vec::test_internals::bit_string;
 use crate::bintable::column_data::ColumnData;
 use crate::bintable::internals::table_header;
 use crate::header_model::keywords;

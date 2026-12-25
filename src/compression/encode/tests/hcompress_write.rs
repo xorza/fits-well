@@ -119,7 +119,11 @@ fn writer_converts_noise_multiplier_to_tile_scale() {
         .bytes;
     assert_eq!(&stream[..2], &[0xDD, 0x99]);
     assert_eq!(
-        i32::from_be_bytes(stream[hcompress::stream_header::SCALE].try_into().unwrap()),
+        i32::from_be_bytes(
+            stream[hcompress::test_internals::stream_header::SCALE]
+                .try_into()
+                .unwrap()
+        ),
         10
     );
 }

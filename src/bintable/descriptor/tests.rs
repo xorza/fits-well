@@ -50,7 +50,7 @@ fn decodes_signed_boundaries_and_refuses_malformed_widths() {
         PqDescriptor::EMPTY
     );
 
-    for case in descriptor::internals::malformed_descriptor_cases() {
+    for case in descriptor::test_internals::malformed_descriptor_cases() {
         case.assert_error(&PqDescriptor::decode(&case.bytes, case.width).unwrap_err());
     }
     for (bytes, width, expected) in [

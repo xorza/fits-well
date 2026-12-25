@@ -2,7 +2,7 @@ use crate::ascii::AsciiColumnData;
 use crate::ascii::ascii_text::AsciiText;
 use crate::ascii::ascii_tform::AsciiFloatFormat;
 use crate::bintable::bit_vec::BitVec;
-use crate::bintable::bit_vec::internals::bit_string;
+use crate::bintable::bit_vec::test_internals::bit_string;
 use crate::bintable::column_data::ColumnData;
 use crate::bintable::descriptor::DescriptorWidth;
 use crate::bintable::element_kind::ElementKind;

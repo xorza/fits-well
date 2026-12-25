@@ -354,7 +354,7 @@ impl LuFactors {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::world_coordinates::linear_transform::LinearTransform;
 
     pub(crate) fn matrix(transform: &LinearTransform) -> &[f64] {

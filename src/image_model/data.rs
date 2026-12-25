@@ -81,7 +81,7 @@ impl Data {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::image_model::bitpix::Bitpix;
     use crate::image_model::data::Data;
     use crate::image_model::sample::Sample;

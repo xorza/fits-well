@@ -11,7 +11,7 @@ use crate::bench::policy::{self, Kind, Scale};
 use crate::bench::scene_file::Storage;
 use crate::compression::decode::float_quantization::Dequant;
 use crate::compression::encode::hcompress_default_rows;
-use crate::compression::half_step::assert_within_half_step;
+use crate::compression::internals::assert_within_half_step;
 use crate::compression::plane::{FloatSamples, IntBitpix};
 use crate::compression::quantization::{Quantization, Spacing};
 use crate::compression::quantize::{self, Precision, QuantizeScratch, Quantizer, TileValues};

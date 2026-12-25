@@ -1,5 +1,5 @@
 use crate::compression::decode::float_quantization::Dequant;
-use crate::compression::half_step::assert_within_half_step;
+use crate::compression::internals::assert_within_half_step;
 use crate::image_model::bitpix::Bitpix;
 use crate::internals::rng::SplitMix;
 

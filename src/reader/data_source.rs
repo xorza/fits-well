@@ -408,7 +408,7 @@ pub(crate) fn offset_at(base: u64, delta: usize) -> Result<u64> {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::reader::data_source::DataSource;
 
     /// The staging buffer a seeking source reads through.

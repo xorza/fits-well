@@ -17,12 +17,12 @@ use crate::world_coordinates::Wcs;
 use crate::world_coordinates::angle::R2D;
 use crate::world_coordinates::axis_description::AxisDescription;
 use crate::world_coordinates::celestial_pole::CelestialPole;
-use crate::world_coordinates::internals::TAN_GOLDEN;
-use crate::world_coordinates::internals::assert_astropy_golden;
+use crate::world_coordinates::test_internals::TAN_GOLDEN;
+use crate::world_coordinates::test_internals::assert_astropy_golden;
 use std::assert_matches;
 
-use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::projection::Projection;
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 
 #[test]
 fn parses_tan_header() {

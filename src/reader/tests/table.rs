@@ -392,7 +392,7 @@ fn malformed_pq_descriptors_match_across_table_read_paths() {
         let slot = usize::try_from(base_reader.hdus[1].data_offset).unwrap()
             + schema.columns[0].byte_offset;
 
-        for case in descriptor::internals::malformed_descriptor_cases()
+        for case in descriptor::test_internals::malformed_descriptor_cases()
             .into_iter()
             .filter(|case| case.width == width)
         {

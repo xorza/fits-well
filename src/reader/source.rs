@@ -221,14 +221,13 @@ impl Source for SliceSource<'_> {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
+    use crate::reader::FitsReader;
+    use crate::reader::source::StreamSource;
     use std::cell::RefCell;
     use std::io::{self, Cursor, Read, Seek, SeekFrom};
     use std::ops::Range;
     use std::rc::Rc;
-
-    use crate::reader::FitsReader;
-    use crate::reader::source::StreamSource;
 
     /// What a [`Counting`] cursor served: the byte range of each read and the seeks.
     #[derive(Debug, Default)]
@@ -239,7 +238,7 @@ pub(crate) mod internals {
 
     impl Fetches {
         /// The bytes the reads served in all.
-        pub(crate) fn bytes(&self) -> usize {
+        fn bytes(&self) -> usize {
             self.ranges.iter().map(Range::len).sum()
         }
     }
@@ -316,7 +315,7 @@ pub(crate) mod internals {
 #[cfg(test)]
 mod tests {
     use crate::fits_error::FitsError;
-    use crate::reader::source::internals::Counting;
+    use crate::reader::source::test_internals::Counting;
     use crate::reader::source::{Source, StreamSource};
     use std::assert_matches;
 

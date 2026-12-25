@@ -72,8 +72,11 @@ alias that builds a test or a bench turns it on, by `--all-features` or
 `--features internals`. The crate does not dev-depend on itself: the edge made
 cargo build its unit tests after its library. Code a bench or an integration
 test reaches is gated `#[cfg(feature = "internals")]`; a reach-in only the
-crate's own unit tests call is gated `#[cfg(test)]`. Never
-`any(test, feature = "internals")`.
+crate's own unit tests call is gated `#[cfg(test)]`. The gate stands on the
+module, whose name says who may call what it holds: `internals` under the
+feature for a bench or an integration test, `test_internals` under
+`#[cfg(test)]` for unit tests of other files, and the private `tests` where the
+file's own tests alone call it. Never `any(test, feature = "internals")`.
 
 `tests/` holds what must use the public API alone, or a binary of its own:
 the round trips through `fits_well::` paths, and the allocation counts under a

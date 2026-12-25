@@ -158,7 +158,7 @@ impl fmt::Debug for BitVec {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::bit_vec::BitVec;
 
     /// The bits a string of `0` and `1` spells, any other character skipped.
@@ -174,7 +174,7 @@ pub(crate) mod internals {
 #[cfg(test)]
 mod tests {
     use crate::bintable::bit_vec::BitVec;
-    use crate::bintable::bit_vec::internals::bit_string;
+    use crate::bintable::bit_vec::test_internals::bit_string;
     use crate::bintable::bit_view::BitView;
 
     /// Bits collected one at a time are packed most significant first: 1010_1011 11 is AB C0.

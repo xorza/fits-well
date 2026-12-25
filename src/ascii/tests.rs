@@ -1,5 +1,5 @@
 use crate::ascii::ascii_tform::AsciiFloatFormat;
-use crate::ascii::internals::ascii_table_header;
+use crate::ascii::test_internals::ascii_table_header;
 use crate::ascii::*;
 use crate::fits_error::AsciiValueDefect;
 use crate::fits_writer::ascii_builder::AsciiWriteColumn;

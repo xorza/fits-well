@@ -12,7 +12,7 @@ pub(crate) struct EncodedUnit {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::compression::encoded_unit::EncodedUnit;
 
     impl EncodedUnit {

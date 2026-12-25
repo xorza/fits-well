@@ -1,6 +1,6 @@
 //! The rules both table kinds share, each checked on a binary and an ASCII table.
 
-use crate::ascii::internals::ascii_table_header;
+use crate::ascii::test_internals::ascii_table_header;
 use crate::ascii::{Ascii, AsciiSchema};
 use crate::bintable::Table;
 use crate::bintable::internals::table_header;

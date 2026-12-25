@@ -239,18 +239,4 @@ impl RandomGroups {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
-    use crate::fits_error::Result;
-    use crate::groups::RandomGroups;
-    use crate::header_model::Header;
-    use crate::image_model::data::Data;
-
-    impl RandomGroups {
-        pub(crate) fn from_data(header: &Header, data: &[u8]) -> Result<Self> {
-            Self::from_samples(header, Data::decode(data, header.bitpix()?))
-        }
-    }
-}
-
-#[cfg(test)]
 mod tests;

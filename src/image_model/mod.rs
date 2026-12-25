@@ -291,7 +291,7 @@ impl Image {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::image_model::Image;
     use crate::image_model::physical_sample::PhysicalSample;
 

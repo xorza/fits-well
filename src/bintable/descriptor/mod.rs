@@ -156,7 +156,7 @@ fn nonnegative_field(field: DescriptorField, value: i64) -> Result<usize> {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::descriptor::DescriptorWidth;
     use crate::fits_error::{DescriptorField, FitsError};
     use std::assert_matches;

@@ -114,7 +114,7 @@ impl<'a> TableView<'a> {
 }
 
 #[cfg(all(test, feature = "compression"))]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::table_view::TableView;
 
     impl<'a> TableView<'a> {

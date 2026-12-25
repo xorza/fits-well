@@ -1,3 +1,4 @@
+use crate::bintable::table_view::TableView;
 use crate::fits_error::CompressedDataDefect;
 use crate::fits_error::CompressionFeature;
 use crate::internals::whole_column::WholeColumn;
@@ -15,8 +16,8 @@ use crate::bintable::schema::Schema;
 use crate::bintable::selection::{SelectedData, Selection};
 use crate::bintable::tform::Storage;
 use crate::column::ColumnSelector;
-use crate::compression::table::ContainerTiles;
-use crate::compression::table::internals::mixed_columns;
+use crate::compression::table::test_internals::mixed_columns;
+use crate::compression::table::{ContainerTiles, TiledTable};
 use crate::compression::*;
 use crate::fits_error::SizeUnit;
 use crate::fits_writer::builder::{Builder, WriteColumn};
@@ -32,13 +33,38 @@ use crate::reader::FitsReader;
 use crate::reader::source::SliceSource;
 use num_complex::Complex;
 
+#[derive(Debug)]
+struct HduParts {
+    pub(crate) header: Header,
+    pub(crate) data: Vec<u8>,
+}
+
+fn uncompress_table(header: &Header, table: TableView<'_>) -> Result<HduParts> {
+    let tiled = TiledTable::new(header)?;
+    let data = tiled
+        .decode(
+            ContainerTiles {
+                view: table,
+                first_tile: 0,
+            },
+            &(0..tiled.schema.row_count()),
+            None,
+            Vec::new(),
+        )?
+        .data;
+    Ok(HduParts {
+        header: tiled.header,
+        data,
+    })
+}
+
 const GZIP: TileCodec = TileCodec::Gzip1 { level: 1 };
 
 /// One table as the writer writes it: its plain HDU and its container.
 #[derive(Debug)]
 struct Encoded {
-    plain: table::internals::HduParts,
-    container: table::internals::HduParts,
+    plain: HduParts,
+    container: HduParts,
 }
 
 impl Encoded {
@@ -47,7 +73,7 @@ impl Encoded {
     fn new(table: &Builder, config: &CompressionConfig) -> Self {
         let parts = |file: Written| {
             let mut reader = file.slice();
-            table::internals::HduParts {
+            HduParts {
                 header: reader.hdus[1].header.clone(),
                 data: reader.read_data_unit(1).unwrap(),
             }
@@ -60,10 +86,10 @@ impl Encoded {
         }
     }
 
-    fn restored(&self) -> table::internals::HduParts {
+    fn restored(&self) -> HduParts {
         let schema = Schema::parse_container(&self.container.header).unwrap();
         let container = Table::new(schema, self.container.data.clone()).unwrap();
-        table::internals::uncompress_table(&self.container.header, container.view()).unwrap()
+        uncompress_table(&self.container.header, container.view()).unwrap()
     }
 }
 
@@ -147,8 +173,7 @@ fn reads_nocompress_table_columns() {
         );
     }
     let container = reader.read_container_table(1).unwrap();
-    let restored =
-        table::internals::uncompress_table(&reader.hdus[1].header, container.view()).unwrap();
+    let restored = uncompress_table(&reader.hdus[1].header, container.view()).unwrap();
     let plain = memory::written(|w| w.write_table(&table, None))
         .slice()
         .read_data_unit(1)
@@ -389,7 +414,7 @@ fn compressed_table_decode_refuses_the_shared_malformed_pq_corpus() {
         );
         let prefix = WriteColumn::scalar("PREFIX", ColumnData::U8(vec![3]));
         let builder = Builder::with_columns(1, vec![prefix, column]).unwrap();
-        let table::internals::HduParts {
+        let HduParts {
             header: compressed_header,
             data: encoded,
         } = Encoded::new(
@@ -405,7 +430,7 @@ fn compressed_table_decode_refuses_the_shared_malformed_pq_corpus() {
         let combined_len = 16 + width.bytes();
         let combined = GZIP.decoded_bytes(&encoded[stream_range], combined_len);
 
-        for case in descriptor::internals::malformed_descriptor_cases()
+        for case in descriptor::test_internals::malformed_descriptor_cases()
             .into_iter()
             .filter(|case| case.width == width)
         {
@@ -686,7 +711,7 @@ fn uncompress_table_refuses_a_size_past_usize() {
     let (mut h, table) = one_row_container();
     h.set_internal("ZNAXIS2", 3_000_000_000_000_000_000i64);
     assert_matches!(
-        table::internals::uncompress_table(&h, table.view()),
+        uncompress_table(&h, table.view()),
         Err(FitsError::DataUnitOverflow)
     );
     let (mut h, _) = one_row_container();
@@ -697,7 +722,7 @@ fn uncompress_table_refuses_a_size_past_usize() {
         .set_internal("ZFORM2", "1K");
     let two_column_table = Table::from_data(&h, vec![0; 32]).unwrap();
     assert_matches!(
-        table::internals::uncompress_table(&h, two_column_table.view()),
+        uncompress_table(&h, two_column_table.view()),
         Err(FitsError::DataUnitOverflow)
     );
 }
@@ -708,7 +733,7 @@ fn uncompress_table_refuses_rows_its_tiles_do_not_hold() {
     let (mut h, table) = one_row_container();
     h.set_internal("ZNAXIS2", 2);
     assert_matches!(
-        table::internals::uncompress_table(&h, table.view()),
+        uncompress_table(&h, table.view()),
         Err(FitsError::DataSizeMismatch {
             unit: SizeUnit::Rows,
             expected: 2,
@@ -731,7 +756,7 @@ fn uncompress_table_refuses_a_negative_size_or_zero_tile_height() {
         let mut h = header.clone();
         h.set_internal(keyword, value);
         assert_matches!(
-            table::internals::uncompress_table(&h, table.view()),
+            uncompress_table(&h, table.view()),
             Err(FitsError::InvalidKeywordValue { keyword: got, .. }) if got == keyword,
             "{keyword} = {value}"
         );
@@ -785,7 +810,7 @@ fn variable_length_array_is_stored_compressed_only_when_it_shrinks() {
         Ragged::from_rows(rows.clone()).unwrap(),
         DescriptorWidth::P,
     );
-    let table::internals::HduParts {
+    let HduParts {
         header: encoded_header,
         data: encoded,
     } = Encoded::new(
@@ -824,8 +849,7 @@ fn variable_length_array_is_stored_compressed_only_when_it_shrinks() {
         "compressible: a gzip member"
     );
 
-    let restored =
-        table::internals::uncompress_table(&encoded_header, encoded_table.view()).unwrap();
+    let restored = uncompress_table(&encoded_header, encoded_table.view()).unwrap();
     let restored = Table::from_data(&restored.header, restored.data).unwrap();
     assert_eq!(
         restored.column(0).unwrap().vla().unwrap(),
@@ -883,7 +907,7 @@ fn table_past_memory_is_refused_not_allocated() {
         .set_internal("ZFORM1", "1K");
     let table = Table::from_data(&h, vec![0; 16]).unwrap();
     assert_matches!(
-        table::internals::uncompress_table(&h, table.view()),
+        uncompress_table(&h, table.view()),
         Err(FitsError::DataUnitTooLarge {
             bytes: 1_152_921_504_606_846_976
         })

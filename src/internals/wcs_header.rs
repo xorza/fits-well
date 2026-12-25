@@ -6,7 +6,7 @@ use crate::header_model::{Header, keywords};
 use crate::internals::tolerance;
 use crate::internals::tolerance::Tolerance;
 use crate::world_coordinates::Wcs;
-use crate::world_coordinates::internals::{to_pixel, to_world};
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 
 /// The keyword family a WCS is written in (§8, Table 22): image axes 1 and 2,
 /// pixel-list columns 2 and 3, or the axes of vector column 5.

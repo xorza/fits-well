@@ -365,7 +365,7 @@ impl TileCodec {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::compression::plane::IntBitpix;
     use crate::compression::rice;
     use crate::compression::tile_codec::{CodecScratch, Tile, TileCodec, TileSamples};

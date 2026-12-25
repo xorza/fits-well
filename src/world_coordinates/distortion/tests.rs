@@ -17,8 +17,8 @@ use crate::world_coordinates::ctype::Ctype;
 use crate::world_coordinates::distortion::Distortion;
 use crate::world_coordinates::distortion::sip::Sip;
 use crate::world_coordinates::distortion::tpv::Tpv;
-use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::projection::Projection;
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 use std::assert_matches;
 
 /// `header` with its distortion removed: plain TAN, no SIP keyword and no `PV`. Its round trip

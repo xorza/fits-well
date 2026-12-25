@@ -323,7 +323,7 @@ where
 
 /// The check of a quantized read that tests and benches share.
 #[cfg(feature = "internals")]
-pub(crate) mod half_step {
+pub(crate) mod internals {
     use crate::image_model::bitpix::Bitpix;
     use crate::internals::tolerance::{Tolerance, assert_within};
 
@@ -356,7 +356,7 @@ pub(crate) mod half_step {
 
 /// The synthetic planes the codec fixtures in `test_resources/comp_*` encode.
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::Table;
     use crate::compression::decode::tiled_image::TiledImage;
     use crate::fits_error::Result;

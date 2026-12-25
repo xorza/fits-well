@@ -4,7 +4,7 @@ use crate::header_model::Header;
 use crate::header_model::keywords;
 use crate::header_model::record_name::RecordName;
 use crate::header_model::value::Value;
-use crate::world_coordinates::internals::to_world;
+use crate::world_coordinates::test_internals::to_world;
 use std::assert_matches;
 
 use crate::internals::tolerance;
@@ -12,11 +12,11 @@ use crate::internals::tolerance::Tolerance;
 use crate::internals::wcs_header::{Family, WcsHeader};
 use crate::world_coordinates::Wcs;
 use crate::world_coordinates::celestial_pole::CelestialPole;
-use crate::world_coordinates::internals::CEA_GOLDEN;
-use crate::world_coordinates::internals::CROTA_GOLDEN;
-use crate::world_coordinates::internals::TAN_GOLDEN;
-use crate::world_coordinates::internals::assert_astropy_golden;
-use crate::world_coordinates::linear_transform::internals as linear;
+use crate::world_coordinates::linear_transform::test_internals as linear;
+use crate::world_coordinates::test_internals::CEA_GOLDEN;
+use crate::world_coordinates::test_internals::CROTA_GOLDEN;
+use crate::world_coordinates::test_internals::TAN_GOLDEN;
+use crate::world_coordinates::test_internals::assert_astropy_golden;
 
 /// `wcs_tan.fits`: 1″ pixels rotated by 15°, the WCS [`TAN_GOLDEN`] samples.
 const TAN_FIXTURE: WcsHeader<'_> = WcsHeader {

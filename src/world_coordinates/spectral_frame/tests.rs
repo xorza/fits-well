@@ -8,9 +8,9 @@ use crate::internals::wcs_header;
 use crate::world_coordinates::Wcs;
 use crate::world_coordinates::axis_transform::spectral_kind::SPEED_OF_LIGHT;
 use crate::world_coordinates::axis_transform::spectral_rest::SpectralRest;
-use crate::world_coordinates::internals::{to_pixel, to_world};
 use crate::world_coordinates::spectral_frame::SpectralFrame;
 use crate::world_coordinates::spectral_frame::SpectralReferenceFrame;
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 use std::assert_matches;
 
 fn velocity_axis(ctype: &str) -> Header {

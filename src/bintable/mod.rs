@@ -78,11 +78,7 @@ impl Table {
 #[cfg(feature = "internals")]
 pub(crate) mod internals {
     use crate::bintable::Table;
-    #[cfg(all(test, feature = "compression"))]
-    use crate::bintable::element_kind::ElementKind;
     use crate::bintable::schema::Schema;
-    #[cfg(all(test, feature = "compression"))]
-    use crate::bintable::tform::Tform;
     use crate::fits_error::Result;
     use crate::header_model::{Header, keywords};
     use crate::internals::cards;
@@ -104,8 +100,14 @@ pub(crate) mod internals {
         }
         h
     }
+}
 
-    #[cfg(all(test, feature = "compression"))]
+#[cfg(all(test, feature = "compression"))]
+pub(crate) mod test_internals {
+    use crate::bintable::Table;
+    use crate::bintable::element_kind::ElementKind;
+    use crate::bintable::tform::Tform;
+
     pub(crate) fn set_column_kind(table: &mut Table, column: usize, kind: ElementKind) {
         let tform = &mut table.schema.columns[column].tform;
         *tform = Tform::new(tform.repeat(), kind, tform.storage());

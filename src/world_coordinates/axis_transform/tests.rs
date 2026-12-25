@@ -5,7 +5,7 @@ use crate::internals::tolerance;
 use crate::internals::tolerance::Tolerance;
 use crate::internals::wcs_header;
 use crate::internals::wcs_header::WcsHeader;
-use crate::world_coordinates::internals::{to_pixel, to_world};
+use crate::world_coordinates::test_internals::{to_pixel, to_world};
 use std::assert_matches;
 
 use crate::world_coordinates::Wcs;

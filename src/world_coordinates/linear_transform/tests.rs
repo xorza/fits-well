@@ -4,14 +4,14 @@ use crate::internals::cards;
 use crate::internals::tolerance;
 use crate::internals::tolerance::Tolerance;
 use crate::internals::wcs_header::WcsHeader;
-use crate::world_coordinates::internals::to_world;
+use crate::world_coordinates::test_internals::to_world;
 use std::assert_matches;
 
 use crate::world_coordinates::Wcs;
-use crate::world_coordinates::internals::CROTA_GOLDEN;
-use crate::world_coordinates::internals::assert_astropy_golden;
+use crate::world_coordinates::test_internals::CROTA_GOLDEN;
+use crate::world_coordinates::test_internals::assert_astropy_golden;
 
-use crate::world_coordinates::linear_transform::internals as linear;
+use crate::world_coordinates::linear_transform::test_internals as linear;
 use crate::world_coordinates::linear_transform::*;
 
 /// A transform built straight from a matrix, skipping the header read. The

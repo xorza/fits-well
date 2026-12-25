@@ -1,7 +1,7 @@
 use crate::compression::HcompressScale;
 use crate::compression::hcompress;
 use crate::compression::hcompress::Smoothing;
-use crate::compression::hcompress::stream_header;
+use crate::compression::hcompress::test_internals::stream_header;
 use crate::compression::plane::IntBitpix;
 use crate::compression::tile_codec::Tile;
 use crate::fits_error::{CompressedDataDefect, FitsError, HcompressDefect};

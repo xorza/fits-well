@@ -722,7 +722,7 @@ fn has_scamp_terms(header: &Header, alt: Alternate, axes: ProjectedCelestialAxes
 /// Golden pixel→world sets from `astropy.wcs` for the shared fixtures, and the assertion over
 /// them, used by the test modules of the layers a transform is assembled from.
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::fits_error::Result;
     use crate::internals::tolerance;
     use crate::internals::tolerance::Tolerance;

@@ -505,7 +505,7 @@ fn select_rows<S: Source>(
 
 /// The container of a tiled-compressed HDU, which tests and benches read.
 #[cfg(all(feature = "internals", feature = "compression"))]
-mod container_table {
+mod internals {
     use crate::bintable::Table;
     use crate::fits_error::Result;
     use crate::reader::FitsReader;
@@ -521,7 +521,7 @@ mod container_table {
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     /// The `BINTABLE` a tiled-compressed HDU is stored as, its cells still compressed:
     /// what a test of the container's own columns reads.
     #[cfg(feature = "compression")]

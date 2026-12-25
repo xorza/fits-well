@@ -5,6 +5,12 @@ use crate::internals::fixture::Fixture;
 use crate::internals::samples;
 use std::assert_matches;
 
+impl RandomGroups {
+    fn from_data(header: &Header, data: &[u8]) -> Result<Self> {
+        Self::from_samples(header, Data::decode(data, header.bitpix()?))
+    }
+}
+
 fn parameters(groups: &RandomGroups, group: usize) -> Result<Vec<f64>> {
     let mut out = Vec::new();
     groups.parameters_physical_into(group, &mut out)?;

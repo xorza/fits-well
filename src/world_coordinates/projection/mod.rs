@@ -488,9 +488,8 @@ fn solve_newton(
 }
 
 #[cfg(test)]
-pub(crate) mod internals {
-    use crate::world_coordinates::projection::zenithal::ZpnBranch;
-    use crate::world_coordinates::projection::{Projection, ProjectionParameters, TABLE};
+pub(crate) mod test_internals {
+    use crate::world_coordinates::projection::{Projection, TABLE};
 
     impl Projection {
         pub(crate) fn all() -> impl Iterator<Item = Self> {
@@ -511,10 +510,6 @@ pub(crate) mod internals {
                 Self::Hpx => &[0.0, 3.0, 4.0],
                 _ => &[],
             }
-        }
-
-        pub(super) fn raw_parameters(self, pv: [f64; 21]) -> ProjectionParameters {
-            self.kernel(pv, ZpnBranch::new(&pv).unwrap_or(ZpnBranch::UNUSED))
         }
     }
 }

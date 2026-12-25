@@ -1109,38 +1109,9 @@ const DESCRIPTOR_GZIP: TileCodec = TileCodec::Gzip1 {
 };
 
 #[cfg(test)]
-pub(crate) mod internals {
+pub(crate) mod test_internals {
     use crate::bintable::column_data::ColumnData;
-    use crate::bintable::table_view::TableView;
-    use crate::compression::table::{ContainerTiles, TiledTable};
-    use crate::fits_error::Result;
     use crate::fits_writer::builder::WriteColumn;
-    use crate::header_model::Header;
-
-    #[derive(Debug)]
-    pub(crate) struct HduParts {
-        pub(crate) header: Header,
-        pub(crate) data: Vec<u8>,
-    }
-
-    pub(crate) fn uncompress_table(header: &Header, table: TableView<'_>) -> Result<HduParts> {
-        let tiled = TiledTable::new(header)?;
-        let data = tiled
-            .decode(
-                ContainerTiles {
-                    view: table,
-                    first_tile: 0,
-                },
-                &(0..tiled.schema.row_count()),
-                None,
-                Vec::new(),
-            )?
-            .data;
-        Ok(HduParts {
-            header: tiled.header,
-            data,
-        })
-    }
 
     /// i16, i32, f32, f64 and byte columns, and a repeat-3 i16 vector, over
     /// `row_count` rows of simple formulas with negative values among them; the integer

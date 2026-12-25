@@ -1,7 +1,7 @@
 use crate::image_model::Image;
 use crate::image_model::bitpix::*;
 use crate::image_model::data::Data;
-use crate::image_model::internals::physical;
+use crate::image_model::test_internals::physical;
 use crate::internals::samples;
 use std::assert_matches;
 
