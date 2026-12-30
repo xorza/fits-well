@@ -484,6 +484,9 @@ its doc comments show how each one works. Sources: the FITS 4.0 standard
 
 ## Scope
 
+What the other libraries have and this one lacks is in
+`2026-10-24-library-comparison.md`.
+
 - **No section stride.** A preview reads full-resolution chunks and decimates them.
 - **No partial reads of an ASCII table,** a legacy format every reader reads whole.
 - **No `serde` feature.** A caller keeps its own copy of a stored enum, so a rename here

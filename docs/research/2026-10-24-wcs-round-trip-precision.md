@@ -41,17 +41,3 @@ The celestial pole inside the field made the native → world `asin` lose δ in 
 way; after, those rows drop to the ulp of the world coordinates too. Near the
 native equator, CAR, MER, SFL and AIT keep a floor of 6.4e-14°: φ = φ_p + atan2(…) in
 degrees, with φ_p = 180°, rounds at an ulp of 180°, 2.8e-14°.
-
-## Cost
-
-Criterion medians of `atomic/wcs/*/tan`, one row of the light's plate solution, on the
-same machine, before (6461e9b) and after:
-
-| Case | Before | After |
-|---|---|---|
-| `to_world/tan` | 479 µs | 461 µs |
-| `to_pixel/tan` | 542 µs | 405 µs |
-
-The rotation takes Δα's sine and cosine from one `sin_cos` of Δα/2, √(x² + y²) needs no
-`hypot` for a unit vector, TAN deprojects with a square root and no `atan`, and each
-projection takes θ or ζ by `atan2` only where it uses it.
